@@ -1,0 +1,35 @@
+{
+  "name": "hicad-server",
+  "version": "2026.1.0",
+  "private": true,
+  "type": "module",
+  "description": "HiCAD 本地服务端：格式转换、静态托管与桌面 launcher",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "watch": "tsc -p tsconfig.json --watch",
+    "dev": "node dist/server/server.js --dir dist --public public --port 8081 --host 127.0.0.1",
+    "launch": "node dist/server/launcher.js --app-dir dist",
+    "serve": "node dist/server/server.js --dir dist --open",
+    "pdf": "node dist/server/pdf-cli.js",
+    "test": "node dist/shared/core.test.js && node tests/orcad-dsn.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@mlightcad/dxf-json": "^1.2.8",
+    "@mlightcad/libredwg-web": "^0.8.1",
+    "@mlightcad/shx-parser": "^1.4.5",
+    "@types/pdfkit": "^0.17.7",
+    "7zip-bin": "^5.2.0",
+    "iconv-lite": "^0.7.3",
+    "node-unrar-js": "^2.0.2",
+    "occt-import-js": "^0.0.23",
+    "pdfkit": "^0.21.0"
+  },
+  "author": "HiCAD"
+}

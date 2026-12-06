@@ -1,0 +1,12 @@
+# Docker 构建上下文是仓库根目录（见 frontend/Dockerfile）
+**/node_modules
+**/dist
+.github
+.git
+.trae
+.screenshots
+logs
+backend/fonts
+backend/public/files
+backend/tools/inkscape-portable
+*.log

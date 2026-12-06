@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>HiCAD</title>
+<link rel="icon" href="assets/icon.svg?v=6" type="image/svg+xml" />
+<script>
+  /* The Vue UI is served at the root path (/); the launcher opens this page so every
+     entry point (?file=, ?standalone=1, ?taskbar=1, ...) survives the hop untouched. */
+  location.replace('/' + location.search);
+</script>
+</head>
+<body>
+<div style="font:14px 'Segoe UI','Microsoft YaHei',sans-serif;padding:24px">
+  正在打开 HiCAD…
+  <p><a id="go" href="/">如果没有自动跳转，请点这里</a></p>
+  <script>
+    var q = location.search;
+    if (q) document.getElementById('go').href = '/' + q;
+  </script>
+</div>
+</body>
+</html>

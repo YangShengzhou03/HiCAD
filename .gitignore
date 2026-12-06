@@ -1,0 +1,69 @@
+# ============================================================
+# HiCAD .gitignore（backend/ + frontend/ 双包结构）
+# 原则：源码进仓库，依赖 / 构建产物 / 运行期数据 / 第三方大文件不进
+# ============================================================
+
+# ---------- 依赖 ----------
+node_modules/
+
+# ---------- 构建产物 ----------
+# `npm run build` 生成 backend/dist/（tsc 编译的服务端 + vite 输出的 dist/ui），不进仓库
+backend/dist/
+
+# ---------- 运行期产物 ----------
+# 服务端日志、launcher 锁文件（backend/logs/）；反馈存档（feedback/）
+logs/
+backend/logs/
+feedback/
+backend/feedback/
+# 开发期临时输出
+cache/
+out-test/
+*.log
+*.stackdump
+
+# ---------- 测试图纸 / 上传文件 ----------
+# 放进 backend/public/files/ 的测试图纸体积大且不属于源码
+backend/public/files/
+
+# ---------- 字体（第三方二进制，约 19 MB）----------
+# AutoCAD 的 .shx 与 Windows 的 .ttf/.ttc：来源与清单见 README 2.4
+# 想让 clone 后直接可跑，就注释掉这行并把 backend/fonts/ 提交进仓库
+backend/fonts/
+
+# ---------- 后端运行时工具与开发期探针 ----------
+# backend/tools/ 里 office2pdf.vbs 是产品需要的（office.ts 运行时调用）；
+# inkscape-portable 约 600 MB，发布包单独带；其余是开发期验证探针，不进仓库
+backend/tools/*
+!backend/tools/office2pdf.vbs
+!backend/tools/crisp-check.mjs
+!backend/tools/drop-check.mjs
+!backend/tools/feedback-check.mjs
+!backend/tools/feedback-probe.mjs
+!backend/tools/host-shot-check.mjs
+!backend/tools/ps-scripts-check.mjs
+!backend/tools/render-probe.mjs
+!backend/tools/side-by-side-check.mjs
+!backend/tools/text-fit-check.mjs
+
+# ---------- 无头浏览器临时配置（一次性，自动重建）----------
+.browser-profile/
+.chrome-profile/
+.chrome-*/
+
+# ---------- Python 缓存（开发期验证脚本用）----------
+__pycache__/
+*.pyc
+
+# ---------- IDE / 编辑器 ----------
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ---------- AI 助手本地目录 ----------
+.trae/
+.screenshots/
+
+# ---------- 文档临时文件 ----------
+docs/screenshot-*.png.tmp

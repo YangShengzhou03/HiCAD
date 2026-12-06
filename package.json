@@ -1,0 +1,16 @@
+{
+  "name": "hicad",
+  "version": "2026.1.0",
+  "private": true,
+  "description": "HiCAD 多功能图纸查看器",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "npm run build && node backend/dist/server/server.js --dir dist --public public --port 8081 --open",
+    "dev": "npm --prefix backend run build && node backend/scripts/dev.mjs",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "test": "npm --prefix backend run build && npm --prefix backend run test && npm --prefix frontend run test"
+  },
+  "author": "Atange&Yangshengzhou"
+}

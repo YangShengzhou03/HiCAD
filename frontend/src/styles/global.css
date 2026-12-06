@@ -1,0 +1,22 @@
+/* HiCAD UI global styles
+ * 主题完全交给 Element Plus 默认的两套色板（浅色 + `html.dark` 深色 css-vars），
+ * 这里不再覆盖任何 --el-* 颜色 token；需要换主题时调 index.html 的 html.dark 即可。 */
+html, body, #app { height: 100%; margin: 0; }
+body {
+  font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  overflow: hidden;
+  background: var(--el-bg-color);
+}
+* { box-sizing: border-box; }
+
+/* 主题切换的圆形揭示（View Transition API）：
+ * 关掉默认的交叉淡化，改由 JS 在 ::view-transition-new/old(root) 上做 clip-path 圆形动画
+ * —— 从点击位置冒出一个圆放大铺满（切深色），或把旧主题圆圈缩回点击位置（切浅色）。 */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* 收回方向（切浅色）：默认 new 盖在 old 上，直接缩 old 会看不见——
+ * 把 old 提到顶层，深色圆圈才能真的缩回点击点里。类由 JS 在过渡前后挂/摘。 */
+html.vt-shrink::view-transition-old(root) { z-index: 1; }
