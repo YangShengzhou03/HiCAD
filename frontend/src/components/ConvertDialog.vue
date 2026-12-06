@@ -2,12 +2,14 @@
 /* 转换对话框：Element Plus 的 el-dialog + el-form。
  * 编排逻辑仍在 composables/useConvert.ts，这里只负责渲染与触发。 */
 import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useConvertStore } from '../stores/convert';
 import {
   closeConvertDialog, canPickFolder, folderNote,
   pickOutputFolder, startConvert, keepConvertFiles
 } from '../composables/useConvert';
 
+const { t } = useI18n();
 const store = useConvertStore();
 const fileInput = ref<HTMLInputElement | null>(null);
 
@@ -31,16 +33,16 @@ function beforeClose(done: () => void): void {
 </script>
 
 <template>
-  <el-dialog v-model="open" title="批量转换为 PDF" width="620px" :before-close="beforeClose" append-to-body>
+  <el-dialog v-model="open" :title="t('menu.batchConvert')" width="620px" :before-close="beforeClose" append-to-body>
     <el-form label-width="76px">
-      <el-form-item label="输入文件">
-        <el-button @click="onPickFiles">选择文件…</el-button>
+      <el-form-item :label="t('conv.inputLabel')">
+        <el-button @click="onPickFiles">{{ t('conv.pickFiles') }}</el-button>
         <span class="conv-file" :title="store.fileLabel">{{ store.fileLabel }}</span>
         <input ref="fileInput" type="file" multiple hidden @change="onFilesChange" />
       </el-form-item>
 
-      <el-form-item label="输出">
-        <el-button v-if="canPickFolder" @click="pickOutputFolder">选择文件夹…</el-button>
+      <el-form-item :label="t('conv.outLabel')">
+        <el-button v-if="canPickFolder" @click="pickOutputFolder">{{ t('conv.pickFolder') }}</el-button>
         <span class="conv-file" :class="{ ready: store.outReady }" :title="store.outLabel">{{ store.outLabel }}</span>
       </el-form-item>
     </el-form>
@@ -68,7 +70,7 @@ function beforeClose(done: () => void): void {
         :loading="store.busy"
         @click="startConvert"
       >
-        {{ store.busy ? '转换中…' : '开始转换' }}
+        {{ store.busy ? t('conv.busy') : t('conv.start') }}
       </el-button>
     </template>
   </el-dialog>

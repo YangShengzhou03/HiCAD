@@ -9,6 +9,9 @@ import { clearMeasureMarks } from './useMeasure';
 import { requestDraw, setTool } from './useTool';
 import { setTextNudge, textNudge } from './useTextNudge';
 import { toast } from './useToast';
+import { i18n } from '../i18n';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 export interface KeyboardHooks {
   /** Ctrl+O：弹开文件选择器。 */
@@ -34,7 +37,7 @@ function nudgeBy(e: KeyboardEvent): void {
   else if (e.key === 'ArrowLeft') n.x -= step;
   else n.x += step;
   setTextNudge({ x: Math.round(n.x * 100) / 100, y: Math.round(n.y * 100) / 100 });
-  toast(`文字偏移：X ${textNudge().x.toFixed(2)} mm，Y ${textNudge().y.toFixed(2)} mm（Alt+0 复位）`, 2500);
+  toast(t('toast.nudgeMoved', { x: textNudge().x.toFixed(2), y: textNudge().y.toFixed(2) }), 2500);
 }
 
 /** 绑定全局键盘。返回解绑函数。 */
@@ -73,7 +76,7 @@ export function bindKeys(hooks: KeyboardHooks): () => void {
     if (e.altKey && e.key === '0') {
       e.preventDefault();
       setTextNudge({ x: 0, y: 0 });
-      toast('文字偏移已复位', 2000);
+      toast(t('toast.nudgeReset'), 2000);
       return;
     }
   };

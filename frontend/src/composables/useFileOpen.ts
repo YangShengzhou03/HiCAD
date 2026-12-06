@@ -29,7 +29,9 @@ import { clearMeasureAll } from './useMeasure';
 import { applyStoredTextNudge } from './useTextNudge';
 
 import { addRecent } from './useRecentFiles';
-import i18n from '../i18n';
+import { i18n } from '../i18n';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 /* ---------------- 文件选择器（Ctrl+O 的落点） ---------------- */
 
@@ -44,7 +46,7 @@ export function triggerFilePicker(): void { pickerInput?.click(); }
 export function installOpenerHost(): void {
   setOpenerHost({
     toast(msg, ms) { toast(msg, ms); },
-    setOpened(name) { settleActiveTab(name || '未命名', currentKind()); },
+    setOpened(name) { settleActiveTab(name || t('doc.untitled'), currentKind()); },
     loadEmbedData(data, name) { loadEmbedData(data, name); },
     showBlob(blob, name, kind, pages) { showDocBlob(blob, name, kind, pages); },
     showText(text) { showDocText(text); },
@@ -92,7 +94,7 @@ export function loadEmbedData(data: DocData, name?: string): void {
   engine.invalidateExtents();
   /* 图幅尺寸说明图纸用的是 mm、cm 还是英寸 */
   engine.inferUnit();
-  doc.name = name || data.name || '未命名.hcad';
+  doc.name = name || data.name || t('doc.untitled') + '.hcad';
   doc.dirty = false;
   applyStoredTextNudge();
   engine.selection.clear();
@@ -123,7 +125,7 @@ export async function openPendingItem(item: { url?: string; name?: string; pdf?:
   if (!target) return;
   const host = useHostStore();
   host.pendingOpen = true;
-  if (item.pdf) toast('已自动打开同目录的 OrCAD 导出 PDF', 5000);
+  if (item.pdf) toast(t('doc.orcadPdfAutoOpened'), 5000);
   try {
     await openerLoadEmbedUrl(target);
     rememberOpen({ kind: 'url', url: target });
@@ -140,7 +142,7 @@ export async function openPendingItem(item: { url?: string; name?: string; pdf?:
 export async function loadFileInTab(file: File): Promise<void> {
   const ui = useUiStore();
   const blank = !ui.archiveId && !ui.docViewOpen && !ui.view3dOpen && !engine.doc.entities.length
-    && useDocStore().docName === '未命名';
+    && useDocStore().docName === t('doc.untitled');
   if (!blank) newTab();
   try {
     await openLocalFile(file);
@@ -157,7 +159,7 @@ export async function loadFileInTab(file: File): Promise<void> {
     /* 统一兜底：所有打开入口（菜单/拖放/最近打开）都经这里，转换失败必须给出提示
      * 而不是变成未处理的 rejection（loading 关了却像什么都没发生）。吞掉异常：
      * 调用方都是 void 触发，屏上已有 toast。 */
-    toast(i18n.global.t('toast.openFailed', { reason: err instanceof Error ? err.message : String(err) }), 8000);
+    toast(t('toast.openFailed', { reason: err instanceof Error ? err.message : String(err) }), 8000);
   }
 }
 

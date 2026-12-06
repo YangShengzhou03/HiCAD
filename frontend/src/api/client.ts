@@ -1,6 +1,10 @@
 /* HiCAD 宿主 API 的类型化客户端（见 src/server/server.ts）。UI 要访问的每个端点在
  * 这里都是一个函数，组件从不手工拼 fetch 调用。 */
 
+import { i18n } from '../i18n';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
+
 export interface ConvertStats {
   sourceEntities?: number;
   outputEntities?: number;
@@ -31,9 +35,9 @@ export interface DocMetaPayload {
 async function errorOf(res: Response, fallback: string): Promise<string> {
   try {
     const payload = (await res.json()) as { error?: string };
-    return payload.error || `${fallback}（HTTP ${res.status}）`;
+    return payload.error || `${fallback}${t('api.httpError', { status: res.status })}`;
   } catch {
-    return `${fallback}（HTTP ${res.status}）`;
+    return `${fallback}${t('api.httpError', { status: res.status })}`;
   }
 }
 
@@ -71,24 +75,24 @@ export const api = {
     fetch(`/api/window?action=${action}`, { cache: 'no-store' }).then((r) => r.status),
 
   convertDwg: (buf: ArrayBuffer, fontMode: string) =>
-    postBytesJson<{ doc: unknown; stats?: ConvertStats }>('/api/convert/dwg', buf, { 'x-font-mode': fontMode }, 'DWG 转换失败'),
+    postBytesJson<{ doc: unknown; stats?: ConvertStats }>('/api/convert/dwg', buf, { 'x-font-mode': fontMode }, t('api.dwgFailed')),
   convertDxf: (buf: ArrayBuffer) =>
-    postBytesJson<{ doc: unknown; stats?: ConvertStats }>('/api/convert/dxf', buf, {}, 'DXF 转换失败'),
+    postBytesJson<{ doc: unknown; stats?: ConvertStats }>('/api/convert/dxf', buf, {}, t('api.dxfFailed')),
   convertGerber: (buf: ArrayBuffer) =>
-    postBytesJson<{ doc: unknown; stats?: ConvertStats }>('/api/convert/gerber', buf, {}, 'Gerber 转换失败'),
+    postBytesJson<{ doc: unknown; stats?: ConvertStats }>('/api/convert/gerber', buf, {}, t('api.gerberFailed')),
   convertDsnPaged: (buf: ArrayBuffer, name: string) =>
     postBytesJson<{ token: string; pages?: number; stats?: ConvertStats }>(
-      '/api/convert/dsn?paged=1', buf, { 'X-File-Name': encodeURIComponent(name) }, 'OrCAD 转换失败'),
+      '/api/convert/dsn?paged=1', buf, { 'X-File-Name': encodeURIComponent(name) }, t('api.dsnFailed')),
   convertOdb: (buf: ArrayBuffer, name: string) =>
     postBytesJson<{ doc: unknown; stats?: ConvertStats }>(
-      '/api/convert/tgz', buf, { 'x-file-name': encodeURIComponent(name) }, 'ODB++ 转换失败'),
+      '/api/convert/tgz', buf, { 'x-file-name': encodeURIComponent(name) }, t('api.odbFailed')),
   convertOffice: async (buf: ArrayBuffer, name: string): Promise<ArrayBuffer> => {
     const res = await fetch('/api/convert/office', {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name) },
       body: buf
     });
-    if (!res.ok) throw new Error(await errorOf(res, 'Office 转换失败'));
+    if (!res.ok) throw new Error(await errorOf(res, t('api.officeFailed')));
     return await res.arrayBuffer();
   },
   convertCdr: async (buf: ArrayBuffer): Promise<ArrayBuffer> => {
@@ -97,7 +101,7 @@ export const api = {
       headers: { 'Content-Type': 'application/octet-stream' },
       body: buf
     });
-    if (!res.ok) throw new Error(await errorOf(res, 'CDR 转换失败'));
+    if (!res.ok) throw new Error(await errorOf(res, t('api.cdrFailed')));
     return await res.arrayBuffer();
   },
   convertPdf: async (buf: ArrayBuffer, name: string, font = 'auto'): Promise<Blob> => {
@@ -106,7 +110,7 @@ export const api = {
       headers: { 'Content-Type': 'application/octet-stream' },
       body: buf
     });
-    if (!res.ok) throw new Error(await errorOf(res, 'PDF 导出失败'));
+    if (!res.ok) throw new Error(await errorOf(res, t('api.pdfExportFailed')));
     return await res.blob();
   },
 
@@ -132,7 +136,7 @@ export const api = {
       body: buf
     });
     const payload = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
-    if (!res.ok) throw new Error((payload as { error?: string }).error || '压缩包无法打开');
+    if (!res.ok) throw new Error((payload as { error?: string }).error || t('api.archiveOpenFailed'));
     return payload as { id: string; entries: Array<{ path: string; size: number }> };
   },
   archiveExtract: async (id: string, path: string): Promise<Blob> => {
@@ -141,7 +145,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, path })
     });
-    if (!res.ok) throw new Error(await errorOf(res, '解压失败'));
+    if (!res.ok) throw new Error(await errorOf(res, t('api.extractFailed')));
     return await res.blob();
   },
   archiveClose: (id: string) =>
@@ -150,7 +154,7 @@ export const api = {
     fetch('/api/probe-report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => undefined),
   captureScreen: async (): Promise<Blob> => {
     const res = await fetch('/api/capture/screen', { method: 'POST', cache: 'no-store' });
-    if (!res.ok) throw new Error(await errorOf(res, '宿主截图不可用'));
+    if (!res.ok) throw new Error(await errorOf(res, t('api.captureFailed')));
     return await res.blob();
   }
 };

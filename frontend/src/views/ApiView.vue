@@ -5,11 +5,14 @@
  * 调用的端点见 src/api/client.ts 与 server.ts 路由表。 */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ElNotification } from 'element-plus';
+import { useI18n } from 'vue-i18n';
 import { api, fetchJson } from '../api/client';
 import type { ConvertStats, FontChoice } from '../api/client';
 interface HealthInfo {
   app?: string; version?: string; build?: number; node?: string; pid?: number;
 }
+
+const { t } = useI18n();
 
 /* ---------------- ① 服务状态 ---------------- */
 
@@ -23,7 +26,7 @@ async function checkHealth(): Promise<void> {
   try {
     health.value = await fetchJson<HealthInfo>('/api/health');
     healthMs.value = Math.round(performance.now() - t0);
-    if (!health.value) ElNotification.error('health 请求失败');
+    if (!health.value) ElNotification.error(t('apiDebug.healthFailed'));
   } finally {
     healthBusy.value = false;
   }
@@ -39,7 +42,7 @@ async function loadFonts(): Promise<void> {
   fontsBusy.value = true;
   try {
     const data = await api.fonts();
-    if (!data) { ElNotification.error('fonts 请求失败'); return; }
+    if (!data) { ElNotification.error(t('apiDebug.fontsFailed')); return; }
     fonts.value = [...(data.stroke ?? []), ...(data.outline ?? [])];
   } finally {
     fontsBusy.value = false;
@@ -110,13 +113,14 @@ async function convertOne(f: QueueFile): Promise<void> {
 /** 顺序处理队列里所有待转换文件（串行，避免并发把转换进程压满）。 */
 async function convertQueue(): Promise<void> {
   const pending = queue.value.filter((f) => f.status === 'pending' && kindOf(f.name));
-  if (!pending.length) { ElNotification.warning('队列里没有可转换的文件'); return; }
+  if (!pending.length) { ElNotification.warning(t('apiDebug.queueEmptyConvert')); return; }
   for (const f of pending) await convertOne(f);
 }
 
-const statusLabel: Record<FileStatus, string> = {
-  pending: '待处理', working: '转换中…', done: '完成', failed: '失败', skipped: '不支持'
-};
+const statusLabel = computed<Record<FileStatus, string>>(() => ({
+  pending: t('apiDebug.statusPending'), working: t('apiDebug.statusWorking'), done: t('apiDebug.statusDone'),
+  failed: t('apiDebug.statusFailed'), skipped: t('apiDebug.statusSkipped')
+}));
 
 /* ---------------- ③ 解析为 JSON 模型（逐个追加摘要） ---------------- */
 
@@ -128,12 +132,12 @@ function describeModel(doc: unknown, stats?: ConvertStats, pages?: number): stri
   const ents = d?.entities ?? d?.pages?.flatMap((p) => p.entities ?? []) ?? [];
   const texts = ents.filter((e) => (e as { type?: string }).type === 'text').length;
   const lines = [
-    `图元总数    ${ents.length}`,
-    `文字数      ${texts}`,
-    `图层数      ${d?.layers?.length ?? 0}`
+    t('apiDebug.entTotal', { count: ents.length }),
+    t('apiDebug.textTotal', { count: texts }),
+    t('apiDebug.layerTotal', { count: d?.layers?.length ?? 0 })
   ];
-  if (pages !== undefined) lines.unshift(`图页数      ${pages}`);
-  if (stats && Object.keys(stats).length) lines.push(`统计        ${JSON.stringify(stats)}`);
+  if (pages !== undefined) lines.unshift(t('apiDebug.pageTotal', { count: pages }));
+  if (stats && Object.keys(stats).length) lines.push(t('apiDebug.statLine', { stats: JSON.stringify(stats) }));
   return lines.join('\n');
 }
 
@@ -142,7 +146,7 @@ async function parseOne(f: QueueFile): Promise<void> {
   const push = (text: string, bad = false): void => { summaries.value.push({ name: f.name, text, bad }); };
   if (!kind || kind === 'cdr' || kind === 'office') {
     f.status = 'skipped';
-    push(`JSON 模型接口不支持 .${f.name.split('.').pop()}（支持 dwg / dxf / art / gbr / dsn / tgz）`, true);
+    push(t('apiDebug.jsonUnsupported', { ext: f.name.split('.').pop() }), true);
     return;
   }
   const t0 = performance.now();
@@ -154,16 +158,16 @@ async function parseOne(f: QueueFile): Promise<void> {
       : await api.convertOdb(f.buf, f.name);
     const ms = Math.round(performance.now() - t0);
     const withDoc = data as { doc?: unknown; stats?: ConvertStats; pages?: number };
-    push(describeModel(withDoc.doc, withDoc.stats, withDoc.pages) + `\n\n耗时 ${ms} ms`);
+    push(describeModel(withDoc.doc, withDoc.stats, withDoc.pages) + '\n\n' + t('apiDebug.elapsed', { ms }));
   } catch (err) {
-    push(`失败：${err instanceof Error ? err.message : String(err)}`, true);
+    push(t('apiDebug.parseFailed', { message: err instanceof Error ? err.message : String(err) }), true);
   }
 }
 
 /** 顺序解析队列（模型接口不产生文件，结果只追加摘要）。 */
 async function parseQueue(): Promise<void> {
   const targets = queue.value.filter((f) => f.status === 'pending');
-  if (!targets.length) { ElNotification.warning('队列里没有待解析的文件'); return; }
+  if (!targets.length) { ElNotification.warning(t('apiDebug.queueEmptyParse')); return; }
   modelBusy.value = true;
   try {
     for (const f of targets) await parseOne(f);
@@ -175,9 +179,9 @@ async function parseQueue(): Promise<void> {
 /* ---------------- ④ 命令行示例（按当前地址生成） ---------------- */
 
 const exampleUrl = `${location.origin}/api/convert/pdf?filename=drawing.dwg&font=auto&inline=1`;
-const pwshExample =
-  `$pdf = Invoke-WebRequest -Uri "${exampleUrl}" -Method POST -InFile "E:\\图纸\\drawing.dwg" -ContentType "application/octet-stream"\n` +
-  `[IO.File]::WriteAllBytes("$PWD\\out.pdf", $pdf.Content)`;
+const pwshExample = computed(() =>
+  t('apiDebug.pwshExample', { url: exampleUrl })
+);
 const curlExample =
   `curl -X POST "${exampleUrl}" \\\n` +
   `     -H "Content-Type: application/octet-stream" \\\n` +
@@ -196,56 +200,55 @@ onBeforeUnmount(() => {
 <template>
   <div class="api-scroll">
     <div class="api-view">
-      <h1>HiCAD 接口调试</h1>
-      <p class="sub">本页在浏览器里直接调用 HiCAD 的 HTTP 接口，验证「输入 DWG → 输出 PDF」等能力。支持多选文件，按队列顺序逐个处理。</p>
+      <h1>{{ t('apiDebug.title') }}</h1>
+      <p class="sub">{{ t('apiDebug.sub') }}</p>
 
       <el-card shadow="never">
-        <template #header>① 服务状态</template>
+        <template #header>{{ t('apiDebug.secHealth') }}</template>
         <el-space>
           <el-button type="primary" :loading="healthBusy" @click="checkHealth">GET /api/health</el-button>
           <el-button :loading="fontsBusy" @click="loadFonts">GET /api/fonts</el-button>
           <span class="mono muted">{{ health ? `HTTP 200 · ${healthMs} ms` : '' }}</span>
         </el-space>
         <el-descriptions v-if="health" :column="2" class="health-desc" size="small" border>
-          <el-descriptions-item label="应用">{{ health.app }}</el-descriptions-item>
-          <el-descriptions-item label="版本">{{ health.version }}</el-descriptions-item>
-          <el-descriptions-item label="构建">{{ health.build }}</el-descriptions-item>
+          <el-descriptions-item :label="t('about.app')">{{ health.app }}</el-descriptions-item>
+          <el-descriptions-item :label="t('about.version')">{{ health.version }}</el-descriptions-item>
+          <el-descriptions-item :label="t('about.build')">{{ health.build }}</el-descriptions-item>
           <el-descriptions-item label="Node">{{ health.node }}</el-descriptions-item>
           <el-descriptions-item label="PID">{{ health.pid }}</el-descriptions-item>
         </el-descriptions>
       </el-card>
 
       <el-card shadow="never">
-        <template #header>② 文件队列 → PDF（核心接口）</template>
+        <template #header>{{ t('apiDebug.secConvert') }}</template>
         <p class="muted note">
-          接口：<code class="mono">POST /api/convert/pdf?filename=&lt;文件名&gt;&amp;font=&lt;字体&gt;&amp;inline=1</code>
-          — 请求体为文件原始字节，响应体为 application/pdf。
+          {{ t('apiDebug.convertNotePre') }}<code class="mono">POST /api/convert/pdf?filename=&lt;{{ t('apiDebug.paramName') }}&gt;&amp;font=&lt;{{ t('apiDebug.paramFont') }}&gt;&amp;inline=1</code> {{ t('apiDebug.convertNotePost') }}
         </p>
         <el-space wrap>
-          <el-button :disabled="busy" @click="pick">添加文件…</el-button>
+          <el-button :disabled="busy" @click="pick">{{ t('apiDebug.addFiles') }}</el-button>
           <el-select v-model="font" class="font-select">
-            <el-option label="auto（跟随图纸）" value="auto" />
+            <el-option :label="t('apiDebug.fontAuto')" value="auto" />
             <el-option v-for="f in fonts" :key="f.file" :value="f.file"
-              :label="`${f.label}（${f.hint || f.file}）`" />
+              :label="t('apiDebug.fontHint', { label: f.label, hint: f.hint || f.file })" />
           </el-select>
-          <el-button type="primary" :loading="busy" :disabled="!queue.length" @click="convertQueue">转换为 PDF</el-button>
-          <el-button :loading="modelBusy" :disabled="!queue.length" @click="parseQueue">解析为 JSON 模型</el-button>
-          <el-button :disabled="!queue.length || busy" @click="clearDone">清空队列</el-button>
+          <el-button type="primary" :loading="busy" :disabled="!queue.length" @click="convertQueue">{{ t('apiDebug.convertBtn') }}</el-button>
+          <el-button :loading="modelBusy" :disabled="!queue.length" @click="parseQueue">{{ t('apiDebug.parseBtn') }}</el-button>
+          <el-button :disabled="!queue.length || busy" @click="clearDone">{{ t('apiDebug.clearQueue') }}</el-button>
           <input ref="fileInput" type="file" multiple hidden
             accept=".dwg,.dxf,.pdf,.cdr,.tgz,.dsn,.dsa,.art,.gbr,.ger,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
             @change="onFile" />
         </el-space>
 
         <el-table v-if="queue.length" :data="queue" size="small" class="queue-table">
-          <el-table-column prop="name" label="文件" min-width="220" show-overflow-tooltip />
-          <el-table-column label="状态" width="90">
+          <el-table-column prop="name" :label="t('apiDebug.colFile')" min-width="220" show-overflow-tooltip />
+          <el-table-column :label="t('apiDebug.colStatus')" width="90">
             <template #default="{ row }">
               <el-tag :type="row.status === 'done' ? 'success' : row.status === 'failed' ? 'danger' : row.status === 'working' ? 'primary' : 'info'"
                 size="small">{{ statusLabel[row.status as FileStatus] }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="note" label="结果" min-width="140" show-overflow-tooltip />
-          <el-table-column label="下载" width="120">
+          <el-table-column prop="note" :label="t('apiDebug.colResult')" min-width="140" show-overflow-tooltip />
+          <el-table-column :label="t('apiDebug.colDownload')" width="120">
             <template #default="{ row }">
               <el-link v-if="row.pdfUrl" type="primary" :href="row.pdfUrl" :download="row.pdfName">{{ row.pdfName }}</el-link>
             </template>
@@ -255,7 +258,7 @@ onBeforeUnmount(() => {
       </el-card>
 
       <el-card shadow="never">
-        <template #header>③ 命令行调用示例</template>
+        <template #header>{{ t('apiDebug.secCli') }}</template>
         <p class="muted note">PowerShell</p>
         <pre class="mono out">{{ pwshExample }}</pre>
         <p class="muted note">curl</p>

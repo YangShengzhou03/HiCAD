@@ -3,11 +3,13 @@
  * 左列报告（缩略图 + 标题 + 状态），右侧详情（截图、短语、处理时间线），
  * 60 秒自动刷新进度；「全屏截图」进入批注（FeedbackShotDialog）。 */
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useFeedbackStore } from '../stores/feedback';
 import {
   closeFeedback, refreshListManual, openDetail, startShot
 } from '../composables/useFeedback';
 
+const { t } = useI18n();
 const fb = useFeedbackStore();
 
 const listUrl = (id: string, file: string, at: number): string =>
@@ -41,11 +43,11 @@ const where = computed(() => {
   if (!d) return '';
   const screen = (d.screen || {}) as Record<string, unknown>;
   const parts = [
-    d.doc ? `图纸 ${d.doc}` : '',
-    screen.page ? `第 ${screen.page} 页` : '',
+    d.doc ? t('feedback.whereDoc', { doc: d.doc }) : '',
+    screen.page ? t('feedback.page', { page: String(screen.page) }) : '',
     screen.width ? `${screen.width}×${screen.height}` : '',
-    screen.theme === 'light' ? '浅色底' : '深色底',
-    screen.zoom ? `缩放 ${Math.round(Number(screen.zoom))}%` : ''
+    screen.theme === 'light' ? t('feedback.lightBg') : t('feedback.darkBg'),
+    screen.zoom ? t('feedback.zoom', { value: Math.round(Number(screen.zoom)) }) : ''
   ].filter(Boolean);
   return parts.join(' · ');
 });
@@ -61,11 +63,11 @@ function fmtTime(at: number): string {
   <el-dialog v-model="open" width="min(1080px, 94vw)" top="6vh" append-to-body>
     <template #header>
       <div class="fb-head">
-        <span class="fb-title">截图反馈</span>
+        <span class="fb-title">{{ t('menu.feedback') }}</span>
         <span class="fb-host" :title="fb.hostLabel">{{ fb.hostLabel }}</span>
         <span class="fb-actions">
-          <el-button @click="refreshListManual()">刷新进度</el-button>
-          <el-button type="primary" @click="startShot()">全屏截图</el-button>
+          <el-button @click="refreshListManual()">{{ t('feedback.refresh') }}</el-button>
+          <el-button type="primary" @click="startShot()">{{ t('feedback.fullShot') }}</el-button>
         </span>
       </div>
     </template>
@@ -74,7 +76,7 @@ function fmtTime(at: number): string {
 
       <div class="fb-body">
         <div class="fb-list" :class="{ alone: !fb.items.length }">
-          <div v-if="!fb.items.length" class="fb-empty">还没有反馈。点「全屏截图」，在图上点出问题位置并写一句话。</div>
+          <div v-if="!fb.items.length" class="fb-empty">{{ t('feedback.emptyHint') }}</div>
           <template v-else>
             <el-card
               v-for="item in fb.items"
@@ -88,49 +90,49 @@ function fmtTime(at: number): string {
               <img v-if="item.thumb" class="fb-thumb" :src="listUrl(item.id, 'thumb.png', item.updatedAt)" alt="" />
               <span v-else class="fb-thumb"></span>
               <span class="fb-col">
-                <span class="fb-row-title">{{ item.title || '图纸问题反馈' }}</span>
-                <span class="fb-meta">{{ fmtTime(item.createdAt) }} · {{ item.spots }} 处问题</span>
+                <span class="fb-row-title">{{ item.title || t('feedback.titleFallback') }}</span>
+                <span class="fb-meta">{{ fmtTime(item.createdAt) }} · {{ t('feedback.spotsCount', { count: item.spots }) }}</span>
               </span>
               <span class="fb-tag" :data-status="item.status">{{ fb.statusLabel(item.status) }}</span>
             </el-card>
-            <div class="fb-hint">点一条查看它的截图和处理进度</div>
+            <div class="fb-hint">{{ t('feedback.listHint') }}</div>
           </template>
         </div>
 
         <div v-if="hasDetail && fb.detail" class="fb-detail">
           <div class="fd-head">
-            <span class="fd-title">{{ fb.detail.title || '图纸问题反馈' }}</span>
+            <span class="fd-title">{{ fb.detail.title || t('feedback.titleFallback') }}</span>
             <span class="fb-tag" :data-status="fb.detail.status">{{ fb.statusLabel(fb.detail.status) }}</span>
           </div>
           <div class="fd-sub">{{ fmtTime(fb.detail.createdAt) }}<template v-if="where"> · {{ where }}</template></div>
           <p v-if="fb.detail.phrase" class="fd-phrase">{{ fb.detail.phrase }}</p>
 
           <div v-for="(s, k) in fb.detail.shots" :key="s.file" class="fd-shot">
-            <a :href="listUrl(fb.detail!.id, s.file, fb.detail!.updatedAt)" target="_blank" rel="noreferrer" title="原图另开一页看（这是给处理人看的那张图）">
-              <img :src="listUrl(fb.detail!.id, s.file, fb.detail!.updatedAt)" :alt="`反馈截图 ${k + 1}`" class="fd-img" />
+            <a :href="listUrl(fb.detail!.id, s.file, fb.detail!.updatedAt)" target="_blank" rel="noreferrer" :title="t('feedback.openOriginal')">
+              <img :src="listUrl(fb.detail!.id, s.file, fb.detail!.updatedAt)" :alt="t('feedback.shotAlt', { index: k + 1 })" class="fd-img" />
             </a>
             <ul class="fd-phrases">
               <template v-if="phrasesOf(k).length">
                 <li v-for="i in phrasesOf(k)" :key="i">
                   {{ fb.detail!.spots[i].text }}
-                  <span v-if="fb.detail!.spots[i].answer" class="fd-answer">指向：{{ fb.detail!.spots[i].answer }}</span>
+                  <span v-if="fb.detail!.spots[i].answer" class="fd-answer">{{ t('feedback.answer', { answer: fb.detail!.spots[i].answer }) }}</span>
                 </li>
               </template>
-              <li v-else class="empty">这一张没有文字说明</li>
+              <li v-else class="empty">{{ t('feedback.noPhrase') }}</li>
             </ul>
           </div>
-          <div v-if="!fb.detail.shots?.length" class="fd-note">这份反馈没有截图</div>
+          <div v-if="!fb.detail.shots?.length" class="fd-note">{{ t('feedback.noShots') }}</div>
 
           <ol v-if="fb.detail.entries?.length" class="fd-timeline">
             <li v-for="(e, i) in fb.detail.entries" :key="i">
-              {{ e.by === 'user' ? '提交' : fb.statusLabel(e.status) }}<template v-if="e.note"> · {{ e.note }}</template>
+              {{ e.by === 'user' ? t('feedback.byUser') : fb.statusLabel(e.status) }}<template v-if="e.note"> · {{ e.note }}</template>
               <time>{{ fmtTime(e.at) }}</time>
             </li>
           </ol>
 
-          <div class="fd-foot-note">进度由处理人员更新；这一页每 60 秒自动刷新，也可点「刷新进度」。</div>
+          <div class="fd-foot-note">{{ t('feedback.progressNote') }}</div>
           <div v-if="fb.detail.remote && /^https?:/.test(fb.detail.remote)" class="fd-foot-note">
-            同时上报到服务：<a :href="fb.detail.remote" target="_blank" rel="noreferrer">{{ fb.detail.remote }}</a>
+            {{ t('feedback.remoteNote') }}<a :href="fb.detail.remote" target="_blank" rel="noreferrer">{{ fb.detail.remote }}</a>
           </div>
         </div>
         <div v-else-if="fb.detailNote" class="fb-detail"><div class="fd-note">{{ fb.detailNote }}</div></div>

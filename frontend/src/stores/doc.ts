@@ -3,12 +3,15 @@
  * 页码控件要读的镜像 —— 每次 loadEmbedData / showPage 后由 syncDoc() 刷新。 */
 
 import { defineStore } from 'pinia';
+import { i18n } from '../i18n';
 import type { LayerRow, PageRow } from './types';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 export const useDocStore = defineStore('doc', {
   state: () => ({
     /** 屏上文件的显示名（标题栏；3D/PDF/文本/压缩包回退到打开的名字）。 */
-    docName: '未命名',
+    docName: t('doc.untitled'),
     /** 图纸是否有未保存修改（重建重载据此决定刷新还是提示）。 */
     dirty: false,
     entityCount: 0,

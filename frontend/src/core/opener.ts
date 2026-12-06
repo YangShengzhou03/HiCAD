@@ -5,10 +5,13 @@
 
 import { api } from '../api/client';
 import type { DocMetaPayload } from '../api/client';
+import { i18n } from '../i18n';
 import { ElLoading } from 'element-plus';
 import type { DocData, Entity } from '@shared/core';
 import { postToHost } from './host';
 import { rememberOpen } from './session';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 /* 扩展名分类（与 app.ts 逐字一致）。 */
 export const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp'];
@@ -109,38 +112,38 @@ export async function openLocalFile(file: File): Promise<void> {
   beginOpen();
   setOpenedName(file.name);
   const ext = extOf(file.name);
-  if (isOdbName(file.name)) { const b = await file.arrayBuffer(); await withLoading('正在解析 ODB++ PCB 数据…', () => convertOdbBuffer(b, file.name)); return; }
+  if (isOdbName(file.name)) { const b = await file.arrayBuffer(); await withLoading(t('opener.parseOdb'), () => convertOdbBuffer(b, file.name)); return; }
   if (ext === 'dwg' || ext === 'dxf') {
     const b = await file.arrayBuffer();
-    await withLoading(`正在解析 ${ext.toUpperCase()}，请稍候…`, () => convertCadBuffer(b, file.name, ext));
+    await withLoading(t('opener.parsing', { ext: ext.toUpperCase() }), () => convertCadBuffer(b, file.name, ext));
     return;
   }
   if (isGerberExt(ext)) {
     const b = await file.arrayBuffer();
-    await withLoading('正在解析 Gerber，请稍候…', () => convertGerberBuffer(b, file.name));
+    await withLoading(t('opener.parseGerber'), () => convertGerberBuffer(b, file.name));
     return;
   }
   if (isOrcadExt(ext)) {
     const b = await file.arrayBuffer();
-    await withLoading('正在解析 OrCAD 原理图，请稍候…', () => convertOrcadBuffer(b, file.name, file));
+    await withLoading(t('opener.parseOrcad'), () => convertOrcadBuffer(b, file.name, file));
     return;
   }
   if (IMAGE_EXT.includes(ext)) { h().showBlob(file, file.name, 'image'); return; }
   if (ext === 'pdf') { await showPdfBytes(await file.arrayBuffer(), file.name); return; }
   if (isTextExt(ext)) { h().showText(await file.text()); return; }
-  if (OFFICE_EXT.includes(ext)) { const b = await file.arrayBuffer(); await withLoading('正在转换 Office 文件为 PDF…', () => convertOfficeBuffer(b, file.name)); return; }
-  if (ext === 'cdr') { const b = await file.arrayBuffer(); await withLoading('正在转换 CDR…', () => convertCdrBuffer(b, file.name)); return; }
-  if (isArchiveExt(ext)) { const b = await file.arrayBuffer(); await withLoading('正在解析压缩包…', () => openArchiveBuffer(b, file.name)); return; }
+  if (OFFICE_EXT.includes(ext)) { const b = await file.arrayBuffer(); await withLoading(t('opener.convertOffice'), () => convertOfficeBuffer(b, file.name)); return; }
+  if (ext === 'cdr') { const b = await file.arrayBuffer(); await withLoading(t('opener.convertCdr'), () => convertCdrBuffer(b, file.name)); return; }
+  if (isArchiveExt(ext)) { const b = await file.arrayBuffer(); await withLoading(t('opener.parseArchive'), () => openArchiveBuffer(b, file.name)); return; }
   if (is3dExt(ext)) { await show3dFile(await file.arrayBuffer(), file.name); return; }
-  if (PENDING_EXT.includes(ext)) { h().toast(`.${ext} 需要 Creo 才能解析（DRW / PVS / 零部件暂不支持），可先在 Creo 里导出 PDF 再打开`, 8000); return; }
+  if (PENDING_EXT.includes(ext)) { h().toast(t('opener.creoRequiredToast', { ext }), 8000); return; }
   /* 最后的兜底只服务 .hcad（JSON 文本）：全文读入前先按大小拦住误拖的大文件，
    * 否则一个几百 MB 的二进制会被整读成字符串再把主线程卡死。 */
-  if (file.size > 64 * 1024 * 1024) { h().toast(`.${ext || '未知格式'} 不是可预览的文件格式（文件也太大，不可能是 HiCAD 图形）`, 6000); return; }
+  if (file.size > 64 * 1024 * 1024) { h().toast(t('opener.notPreviewable', { ext: ext || t('opener.unknownFormat') }), 6000); return; }
   const text = await file.text();
   let data: DocData;
-  try { data = JSON.parse(text) as DocData; } catch { throw new Error('文件不是有效的 HiCAD 图形'); }
+  try { data = JSON.parse(text) as DocData; } catch { throw new Error(t('opener.invalidHcad')); }
   h().loadEmbedData(data, file.name);
-  h().toast(`已打开 ${file.name}`);
+  h().toast(t('opener.opened', { name: file.name }));
 }
 
 export async function openEmbedUrl(url: string): Promise<void> {
@@ -188,19 +191,19 @@ export async function openEmbedUrl(url: string): Promise<void> {
   }
   if (OFFICE_EXT.includes(ext)) {
     const b = await (await get()).arrayBuffer();
-    await withLoading('正在转换 Office 文件为 PDF…', () => convertOfficeBuffer(b, name));
+    await withLoading(t('opener.convertOffice'), () => convertOfficeBuffer(b, name));
     postLoaded({ url, name, entities: 0 });
     return;
   }
   if (ext === 'cdr') {
     const b = await (await get()).arrayBuffer();
-    await withLoading('正在转换 CDR…', () => convertCdrBuffer(b, name));
+    await withLoading(t('opener.convertCdr'), () => convertCdrBuffer(b, name));
     postLoaded({ url, name, entities: 0 });
     return;
   }
   if (isArchiveExt(ext)) {
     const b = await (await get()).arrayBuffer();
-    await withLoading('正在解析压缩包…', () => openArchiveBuffer(b, name));
+    await withLoading(t('opener.parseArchive'), () => openArchiveBuffer(b, name));
     postLoaded({ url, name, entities: 0 });
     return;
   }
@@ -209,7 +212,7 @@ export async function openEmbedUrl(url: string): Promise<void> {
     postLoaded({ url, name, entities: 0 });
     return;
   }
-  if (PENDING_EXT.includes(ext)) throw new Error(`.${ext} 需要 Creo 才能解析（DRW / PVS / 零部件暂不支持）`);
+  if (PENDING_EXT.includes(ext)) throw new Error(t('opener.creoRequired', { ext }));
   const data = (await (await get()).json()) as DocData;
   h().loadEmbedData(data, name);
   postLoaded({ url, name: h().snapshot().name, entities: h().snapshot().entities });
@@ -226,7 +229,7 @@ export async function loadEmbedUrl(url: string): Promise<void> {
     rememberOpen({ kind: 'url', url, name: openedName });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    h().toast(`转换失败：${message}`, 5000);
+    h().toast(t('opener.convertFailed', { message }), 5000);
     postToHost('hicad:error', { message, url });
   }
 }
@@ -237,7 +240,7 @@ export async function convertDwgBuffer(buf: ArrayBuffer, name: string, quiet = f
   const seq = openSeq;
   /* 图纸以用户上次为它选的方案打开，否则图纸原样 */
   const payload = await api.convertDwg(buf, h().getFontMode());
-  if (!payload.doc) throw new Error('DWG 转换失败');
+  if (!payload.doc) throw new Error(t('api.dwgFailed'));
   if (!sameOpen(seq)) return;
   h().markOpenConverted();
   h().loadEmbedData(payload.doc as DocData, name);
@@ -258,24 +261,24 @@ export async function convertCadBuffer(buf: ArrayBuffer, name: string, kind: 'dw
   if (kind === 'dwg') { await convertDwgBuffer(buf, name); return; }
   const seq = openSeq;
   const payload = await api.convertDxf(buf);
-  if (!payload.doc) throw new Error('DXF 转换失败');
+  if (!payload.doc) throw new Error(t('api.dxfFailed'));
   if (!sameOpen(seq)) return;
   h().markOpenConverted();
   h().loadEmbedData(payload.doc as DocData, name);
   const st = payload.stats;
-  const tm = st && st.tables ? ` · ${st.tables} 个表格已压平 (EXPLODE)` : '';
-  h().toast(st ? `${kind.toUpperCase()} 转换完成：${st.sourceEntities} 个实体 / ${st.layers} 个图层，耗时 ${st.ms} ms${tm}` : `${kind.toUpperCase()} 转换完成`, tm ? 12000 : 7000);
+  const tm = st && st.tables ? t('opener.dxfFlattened', { tables: st.tables }) : '';
+  h().toast(st ? t('opener.cadConverted', { kind: kind.toUpperCase(), entities: st.sourceEntities, layers: st.layers, ms: st.ms, extra: tm }) : t('opener.cadDone', { kind: kind.toUpperCase() }), tm ? 12000 : 7000);
 }
 
 export async function convertGerberBuffer(buf: ArrayBuffer, name: string): Promise<void> {
   const seq = openSeq;
   const payload = await api.convertGerber(buf);
-  if (!payload.doc) throw new Error('Gerber 转换失败');
+  if (!payload.doc) throw new Error(t('api.gerberFailed'));
   if (!sameOpen(seq)) return;
   h().markOpenConverted();
   h().loadEmbedData(payload.doc as DocData, name);
   const st = payload.stats;
-  h().toast(st ? `Gerber 转换完成：${st.outputEntities} 个实体，耗时 ${st.ms} ms` : 'Gerber 转换完成', 7000);
+  h().toast(st ? t('opener.gerberConverted', { entities: st.outputEntities, ms: st.ms }) : t('opener.gerberDone'), 7000);
 }
 
 /* OrCAD Capture 原理图（.dsn/.dsa）在 HiCAD 内部解析（无需 Cadence、无 PDF 步骤），
@@ -289,21 +292,21 @@ export async function convertOrcadBuffer(buf: ArrayBuffer, name: string, source?
   mark('convert:fetch');
   const payload = await api.convertDsnPaged(buf, name);
   mark('convert:converted');
-  if (!payload.token) throw new Error('OrCAD 转换失败');
+  if (!payload.token) throw new Error(t('api.dsnFailed'));
   const meta = await api.docMeta(payload.token);
   mark('convert:meta');
   if (!sameOpen(seq)) return;
-  if (!meta || !meta.pages?.length) throw new Error('OrCAD 原理图没有可显示的图页');
+  if (!meta || !meta.pages?.length) throw new Error(t('opener.orcadNoPages'));
   const token = payload.token;
   const names = meta.pages.map((p) => p.name);
   h().markOpenConverted();
   h().beginPagedDoc(meta, name, async (index) => {
-    if (seq !== openSeq) throw new Error('另一个文件已经打开');
+    if (seq !== openSeq) throw new Error(t('opener.anotherOpen'));
     const page = await api.docPage(token, index);
-    if (!page || !Array.isArray(page.entities)) throw new Error('图页数据无效');
+    if (!page || !Array.isArray(page.entities)) throw new Error(t('doc.pageInvalid'));
     return page.entities as Entity[];
   });
-  h().toast(`OrCAD 原理图：${names.length} 页（矢量解析）`, 8000);
+  h().toast(t('opener.orcadPages', { count: names.length }), 8000);
   mark(`convert:loaded(${names.length})`);
   /* 记住源字节（导出 PDF 用） */
   if (source) rememberOpen({ kind: 'file', file: source });
@@ -314,12 +317,12 @@ export async function convertOrcadBuffer(buf: ArrayBuffer, name: string, source?
 export async function convertOdbBuffer(buf: ArrayBuffer, name: string): Promise<void> {
   const seq = openSeq;
   const payload = await api.convertOdb(buf, name);
-  if (!payload.doc) throw new Error('ODB++ 转换失败');
+  if (!payload.doc) throw new Error(t('api.odbFailed'));
   if (!sameOpen(seq)) return;
   h().markOpenConverted();
   h().loadEmbedData(payload.doc as DocData, name);
   const st = payload.stats;
-  h().toast(st ? ('ODB++ 转换完成：' + st.outputEntities + ' 个实体 / ' + st.layers + ' 个图层，耗时 ' + st.ms + ' ms') : 'ODB++ 转换完成', 7000);
+  h().toast(st ? t('opener.odbConverted', { entities: st.outputEntities, layers: st.layers, ms: st.ms }) : t('opener.odbDone'), 7000);
 }
 
 export async function convertOfficeBuffer(buf: ArrayBuffer, name: string): Promise<void> {
@@ -373,14 +376,14 @@ export async function openArchiveBuffer(buf: ArrayBuffer, name: string): Promise
   const seq = openSeq;
   h().close3dIfOpen();
   const payload = await api.archiveOpen(buf, name);
-  if (!payload.id) throw new Error('压缩包无法打开');
+  if (!payload.id) throw new Error(t('api.archiveOpenFailed'));
   if (!sameOpen(seq)) return;
   archiveId = payload.id;
   h().showArchive(payload.id, payload.entries || []);
 }
 
 export async function extractArchiveToBlob(path: string): Promise<Blob> {
-  if (!archiveId) throw new Error('压缩包会话已关闭');
+  if (!archiveId) throw new Error(t('opener.archiveClosed'));
   return await api.archiveExtract(archiveId, path);
 }
 
@@ -405,5 +408,5 @@ export async function openBlobByExt(blob: Blob, name: string): Promise<void> {
   if (ext === 'cdr') { await convertCdrBuffer(await blob.arrayBuffer(), name); return; }
   if (isArchiveExt(ext)) { await openArchiveBuffer(await blob.arrayBuffer(), name); return; }
   if (is3dExt(ext)) { await show3dFile(await blob.arrayBuffer(), name); return; }
-  h().toast('压缩包内没有可预览的文件 .' + ext, 5000);
+  h().toast(t('opener.archiveNoPreview', { ext }), 5000);
 }

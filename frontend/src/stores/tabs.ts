@@ -11,6 +11,7 @@ import { defineStore } from 'pinia';
 import { Doc } from '@shared/core';
 import type { View } from '../core/coords';
 import { engine } from '../composables/instance';
+import { i18n } from '../i18n';
 import { useDocStore } from './doc';
 import { useUiStore } from './ui';
 import { useFontStore } from './font';
@@ -19,6 +20,8 @@ import { useToolStore } from './tool';
 import {
   pageRows, pageEntitiesAt, setPlainPages, clearPages, publishDocState
 } from '../composables/usePagedDoc';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 let tabSeq = 0;
 
@@ -132,7 +135,7 @@ function applySnapshot(snap: TabSnapshot): void {
 export function ensureTab(): DocTab {
   const tabs = useTabsStore();
   if (!tabs.tabs.length) {
-    const tab: DocTab = { id: `t${++tabSeq}`, title: '未命名', kind: 'drawing', snapshot: null };
+    const tab: DocTab = { id: `t${++tabSeq}`, title: t('doc.untitled'), kind: 'drawing', snapshot: null };
     tabs.tabs.push(tab);
     tabs.activeId = tab.id;
   }
@@ -150,7 +153,7 @@ export function stashActiveTab(): void {
   else if (ui.docViewOpen) active.kind = 'docview';
   else if (ui.archiveId) active.kind = 'archive';
   else if (activeTabHasContent()) active.kind = 'drawing';
-  if (!activeTabHasContent()) { active.snapshot = null; active.kind = 'drawing'; active.title = '未命名'; return; }
+  if (!activeTabHasContent()) { active.snapshot = null; active.kind = 'drawing'; active.title = t('doc.untitled'); return; }
   active.snapshot = captureLiveSnapshot();
 }
 
@@ -187,7 +190,7 @@ export function newTab(): DocTab {
   stashActiveTab();
   clearLiveUi();
   const tabs = useTabsStore();
-  const tab: DocTab = { id: `t${++tabSeq}`, title: '未命名', kind: 'drawing', snapshot: null };
+  const tab: DocTab = { id: `t${++tabSeq}`, title: t('doc.untitled'), kind: 'drawing', snapshot: null };
   tabs.tabs.push(tab);
   tabs.activeId = tab.id;
   /* 空文档：引擎放回一个干净 Doc，屏上回到空白 */
@@ -196,7 +199,7 @@ export function newTab(): DocTab {
   setPlainPages([]);
   engine.selection.clear();
   publishDocState();
-  useDocStore().docName = '未命名';
+  useDocStore().docName = t('doc.untitled');
   const ui = useUiStore();
   ui.empty = true;
   engine.fitView();
@@ -207,7 +210,7 @@ export function newTab(): DocTab {
 /** 把当前载入的文档"落"到活动页签上（打开流程的最后一步，更新标题与快照源）。 */
 export function settleActiveTab(title: string, kind: DocTab['kind']): void {
   const active = ensureTab();
-  active.title = title || '未命名';
+  active.title = title || t('doc.untitled');
   active.kind = kind;
   useDocStore().docName = title;
 }
@@ -229,7 +232,7 @@ export function closeTab(id: string): void {
     engine.selection.clear();
     publishDocState();
     useUiStore().empty = true;
-    useDocStore().docName = '未命名';
+    useDocStore().docName = t('doc.untitled');
     engine.fitView();
     engine.requestDraw();
     return;

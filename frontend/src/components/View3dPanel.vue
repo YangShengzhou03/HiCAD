@@ -2,10 +2,12 @@
 /* 3D 模型面板（src/web/view3d.ts 的宿主）：面板出现时把 canvas 注册给 use3d，
  * 场景/相机/交互/测量全部在 composable 里；这里只提供画布与信息行。 */
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useUiStore } from '../stores/ui';
 import { useViewStore } from '../stores/view';
 import { bind3dCanvas, unbind3dCanvas } from '../composables/use3d';
 
+const { t } = useI18n();
 const ui = useUiStore();
 const view = useViewStore();
 const canvasRef = ref<HTMLCanvasElement | null>(null);
@@ -20,7 +22,7 @@ onBeforeUnmount(() => { unbind3dCanvas(); });
   <div v-if="ui.view3dOpen" class="view3d" :class="{ dark: view.bgTheme === 'dark' }">
     <canvas ref="canvasRef" class="v3d-canvas"></canvas>
     <div v-if="ui.v3dInfo" class="v3d-info">{{ ui.v3dInfo }}</div>
-    <div class="v3d-tip">左键拖动平移 · 右键拖动旋转 · 滚轮缩放 · 测量模式单击吸附顶点/边/面</div>
+    <div class="v3d-tip">{{ t('three.tip') }}</div>
   </div>
 </template>
 

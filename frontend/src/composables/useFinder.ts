@@ -7,8 +7,11 @@ import { bboxOf, clamp } from '@shared/core';
 import type { Entity, TextEntity } from '@shared/core';
 import { engine } from './instance';
 import { toast } from './useToast';
+import { i18n } from '../i18n';
 import { requestDraw, setTool } from './useTool';
 import { rankTexts } from './finder-rank';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 export { rankTexts };
 
@@ -46,7 +49,7 @@ export function runFinder(query: string): void {
   hits.value = found;
   if (!found.length) {
     finderIndex.value = -1;
-    toast('未找到尺寸/文字', 2200);
+    toast(t('finder.notFound'), 2200);
     return;
   }
   gotoHit(0);

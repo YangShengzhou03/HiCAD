@@ -15,7 +15,10 @@ import { closeArchiveView } from './useFileOpen';
 import { toast } from './useToast';
 import { resetMeasureState } from './useMeasure';
 import { wheelZoomDir } from './usePointerTools';
+import { i18n } from '../i18n';
 import type { MeasureMode } from '../stores/types';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 interface Scene3d {
   scene: ThreeNS.Scene;
@@ -103,7 +106,7 @@ function loadScriptOnce(src: string): Promise<void> {
     el.src = src;
     el.dataset.hicadSrc = src;
     el.onload = () => resolve();
-    el.onerror = () => reject(new Error(`加载失败: ${src}`));
+    el.onerror = () => reject(new Error(t('three.scriptFailed', { src })));
     document.head.appendChild(el);
   });
 }
@@ -118,7 +121,7 @@ async function getOcct(): Promise<OcctModule> {
     await loadScriptOnce('/vendor/occt-import-js.js');
     const win = window as unknown as { occtimportjs?: (cfg?: { locateFile?: (f: string) => string }) => Promise<OcctModule> };
     const factory = win.occtimportjs;
-    if (!factory) throw new Error('OCCT 加载失败');
+    if (!factory) throw new Error(t('three.occtFailed'));
     occt = await factory({ locateFile: (f: string) => '/vendor/' + f });
   }
   return occt;
@@ -193,14 +196,14 @@ export function set3dMeasure(mode: '3d-distance' | '3d-diameter' | null): void {
   }
   if (mode) {
     publishMeasure(mode === '3d-distance'
-      ? '3D 测距：点击两点（可吸附顶点/边）· 拖动平移 · 右键旋转'
-      : '3D 测直径：在圆周上点三点 · 拖动平移 · 右键旋转');
+      ? t('three.distStart')
+      : t('three.diamStart'));
   } else publishMeasure(null);
 }
 
 /** 工具栏测量按钮的 3D 分支（app.ts data-measure 的 v3d.isOpen() 分支）。 */
 export function arm3dMeasure(mode: MeasureMode): void {
-  if (mode === 'angle') { toast('3D 视图暂只支持距离与直径测量', 4000); return; }
+  if (mode === 'angle') { toast(t('three.measureUnsupported'), 4000); return; }
   const tool = useToolStore();
   tool.measureMode3d = mode === 'distance' ? '3d-distance' : '3d-diameter';
   tool.measureMode = mode;
@@ -216,19 +219,19 @@ export async function show3d(buf: ArrayBuffer, name: string, kind: 'step' | 'ige
   closeArchiveView();
   disposeScene();
   publishMeasure(null);
-  publishInfo(`${name} · 正在解析…`);
+  publishInfo(t('three.parsingInfo', { name }));
   if (ui.view3dOpen) { ui.view3dOpen = false; await nextTick(); }
   ui.view3dOpen = true;
   await nextTick();
   const canvas = canvasEl;
-  if (!canvas) { publishInfo(''); ui.view3dOpen = false; throw new Error('3D 面板未就绪'); }
+  if (!canvas) { publishInfo(''); ui.view3dOpen = false; throw new Error(t('three.panelNotReady')); }
   try {
     const [T, occtMod] = await Promise.all([getThree(), getOcct()]);
     /* 网格仍在解析时按了 Esc：面板已关闭，丢弃结果。 */
     if (!ui.view3dOpen || canvasEl !== canvas) return;
     const data = new Uint8Array(buf);
     const result = kind === 'iges' ? occtMod.ReadIgesFile(data, null) : occtMod.ReadStepFile(data, null);
-    if (!result || !result.success || !result.meshes || !result.meshes.length) throw new Error('未解析到实体');
+    if (!result || !result.success || !result.meshes || !result.meshes.length) throw new Error(t('three.noSolids'));
 
     const renderer = new T.WebGLRenderer({ canvas, antialias: true });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -263,7 +266,7 @@ export async function show3d(buf: ArrayBuffer, name: string, kind: 'step' | 'ige
     scene.add(overlay);
 
     const box = new T.Box3().setFromObject(group);
-    if (box.isEmpty()) throw new Error('实体为空');
+    if (box.isEmpty()) throw new Error(t('three.emptySolids'));
     const center = box.getCenter(new T.Vector3());
     const size = box.getSize(new T.Vector3());
     const maxDim = Math.max(size.x, size.y, size.z) || 1;
@@ -406,12 +409,12 @@ export async function show3d(buf: ArrayBuffer, name: string, kind: 'step' | 'ige
       const m = view?.measure;
       if (!m || !m.mode) return;
       const got = pick(clientX, clientY);
-      if (!got) { publishMeasure('未点中实体：请点在模型表面上'); return; }
+      if (!got) { publishMeasure(t('three.pickMiss')); return; }
       m.points.push(got.p);
       markPoint(got.p);
       if (m.mode === '3d-distance') {
         if (m.points.length === 1) {
-          publishMeasure(`3D 测距：已取第 1 点（${got.kind === 'vertex' ? '顶点' : got.kind === 'edge' ? '边' : '面'}），请点第 2 点`);
+          publishMeasure(t('three.distFirstPoint', { kind: got.kind === 'vertex' ? t('three.kindVertex') : got.kind === 'edge' ? t('three.kindEdge') : t('three.kindFace') }));
           return;
         }
         const [a, b] = m.points;
@@ -420,18 +423,18 @@ export async function show3d(buf: ArrayBuffer, name: string, kind: 'step' | 'ige
         line.renderOrder = 10;
         overlay.add(line);
         const d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-        publishMeasure(`3D 距离 ${fmtMm(d)} mm   ΔX ${fmtMm(b.x - a.x)}  ΔY ${fmtMm(b.y - a.y)}  ΔZ ${fmtMm(b.z - a.z)}（再次点击重新测量）`);
+        publishMeasure(t('three.distResult', { d: fmtMm(d), dx: fmtMm(b.x - a.x), dy: fmtMm(b.y - a.y), dz: fmtMm(b.z - a.z) }));
         m.points = [a, b];
         return;
       }
       /* 直径：在圆特征上取三点 */
       if (m.points.length < 3) {
-        publishMeasure(`3D 测直径：已取 ${m.points.length} 点，请在圆周上再点 ${3 - m.points.length} 点`);
+        publishMeasure(t('three.diamProgress', { n: m.points.length, m: 3 - m.points.length }));
         return;
       }
       const [a, b, c] = m.points.slice(-3);
       const circ = circleThrough(a, b, c, T);
-      if (!circ) { publishMeasure('三点共线，无法确定圆：请重新在圆周上取三点'); m.points = []; clearOverlay(); return; }
+      if (!circ) { publishMeasure(t('three.collinear')); m.points = []; clearOverlay(); return; }
       const ring: ThreeNS.Vector3[] = [];
       const n = new T.Vector3().subVectors(b, a).cross(new T.Vector3().subVectors(c, a)).normalize();
       const u = new T.Vector3().subVectors(a, circ.centre).normalize();
@@ -447,7 +450,7 @@ export async function show3d(buf: ArrayBuffer, name: string, kind: 'step' | 'ige
       const ringLine = new T.Line(new T.BufferGeometry().setFromPoints(ring), new T.LineBasicMaterial({ color: 0xffd400, depthTest: false, transparent: true }));
       ringLine.renderOrder = 10;
       overlay.add(ringLine);
-      publishMeasure(`3D 直径 ${fmtMm(circ.r * 2)} mm（半径 ${fmtMm(circ.r)}，圆周三点拟合）`);
+      publishMeasure(t('three.diamResult', { d: fmtMm(circ.r * 2), r: fmtMm(circ.r) }));
       m.points = [];
     };
 
@@ -480,11 +483,11 @@ export async function show3d(buf: ArrayBuffer, name: string, kind: 'step' | 'ige
     };
     apply3dTheme();
     loop();
-    publishInfo(`${name} · ${kind.toUpperCase()} · ${result.meshes.length} 个网格`);
+    publishInfo(t('three.loadedInfo', { name, kind: kind.toUpperCase(), count: result.meshes.length }));
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    publishInfo(`${name} · 解析失败：${message}`);
-    toast(`3D 解析失败：${message}`, 7000);
+    publishInfo(t('three.parseInfo', { name, message }));
+    toast(t('three.parseFailed', { message }), 7000);
     view = null;
   }
 }

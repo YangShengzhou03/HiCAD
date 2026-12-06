@@ -14,6 +14,9 @@ import { useViewStore } from '../stores/view';
 import { useFeedbackStore } from '../stores/feedback';
 import type { FbCapture, FbRaster, FeedbackDetail, ScreenRect } from '../stores/feedback';
 import { toast } from './useToast';
+import { i18n } from '../i18n';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 /* 报告保存截图时保持屏幕当时的尺寸。 */
 const MAX_CAPTURE_EDGE = 4096;
@@ -159,7 +162,7 @@ export async function openList(): Promise<void> {
   fb.shotOpen = false;
   fb.detail = null;
   fb.detailNote = '';
-  fb.statusLine = '正在读取…';
+  fb.statusLine = t('feedback.readingList');
   fb.statusBad = false;
   await refreshList(false);
   window.clearInterval(pollTimer);
@@ -184,14 +187,14 @@ async function refreshList(force: boolean): Promise<void> {
     if (!res.ok || !Array.isArray(payload.items)) throw new Error(`HTTP ${res.status}`);
     fb.items = payload.items || [];
     if (payload.statusText) fb.statusTexts = payload.statusText;
-    fb.hostLabel = payload.host ? `已连接服务：${payload.host}` : '保存在本机 feedback/ 目录';
+    fb.hostLabel = payload.host ? t('feedback.hostConnected', { host: payload.host }) : t('feedback.hostLocal');
     fb.statusLine = fb.items.length
-      ? `共 ${fb.items.length} 条 · 每 ${Math.round(POLL_MS / 1000)} 秒自动刷新进度`
-      : '还没有反馈';
+      ? t('feedback.listSummary', { count: fb.items.length, seconds: Math.round(POLL_MS / 1000) })
+      : t('feedback.noItems');
     fb.statusBad = false;
     if (fb.openItemId && fb.detail) await openDetail(fb.openItemId);
   } catch (err) {
-    fb.statusLine = force ? `读取失败：${err instanceof Error ? err.message : String(err)}` : '读取失败（可点「刷新进度」）';
+    fb.statusLine = force ? t('feedback.readFailed', { message: err instanceof Error ? err.message : String(err) }) : t('feedback.readFailedHint');
     fb.statusBad = true;
   }
 }
@@ -203,7 +206,7 @@ export async function openDetail(id: string, focus = false): Promise<void> {
   const same = fb.openItemId === id && !!fb.detail;
   fb.openItemId = id;
   if (focus) fb.detailNote = '';
-  if (!same) { fb.detail = null; fb.detailNote = '正在读取处理进度…'; }
+  if (!same) { fb.detail = null; fb.detailNote = t('feedback.readingDetail'); }
   const seq = ++detailSeq;
   try {
     const res = await fetch(`/api/feedback/item?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
@@ -218,7 +221,7 @@ export async function openDetail(id: string, focus = false): Promise<void> {
   } catch (err) {
     if (seq !== detailSeq) return;
     fb.detail = null;
-    fb.detailNote = `读取失败：${err instanceof Error ? err.message : String(err)}`;
+    fb.detailNote = t('feedback.readFailed', { message: err instanceof Error ? err.message : String(err) });
   }
 }
 
@@ -247,7 +250,7 @@ function readingAt(p: Pt): string {
     else if (d <= TEXT_APART && (!apart || d < apart.d)) apart = { text, d };
   }
   if (near) return near.text;
-  return apart ? `附近文字：${apart.text}` : '';
+  return apart ? t('feedback.nearText', { text: apart.text }) : '';
 }
 
 /** canvas 内部坐标的 w2s（engine.view + cw/ch）。 */
@@ -292,10 +295,10 @@ function nearestLine(p: Pt): string {
   }
   if (!best) return '';
   const e = best.e;
-  if (e.type === 'circle') return `圆 ⌀${Math.round(e.r * 200) / 100}`;
-  if (e.type === 'line') return '直线';
-  if (e.type === 'rect') return '矩形';
-  if (e.type === 'polyline') return e.closed ? '多段线（闭合）' : '多段线';
+  if (e.type === 'circle') return t('feedback.circleAnswer', { d: Math.round(e.r * 200) / 100 });
+  if (e.type === 'line') return t('feedback.lineAnswer');
+  if (e.type === 'rect') return t('feedback.rectAnswer');
+  if (e.type === 'polyline') return e.closed ? t('feedback.polylineClosed') : t('feedback.polyline');
   return '';
 }
 
@@ -313,7 +316,7 @@ export function placeSpot(x: number, y: number): void {
     captureId: shot.id,
     arrow: null
   });
-  setShotStatus('在图上点一下要说的位置，然后写一句话');
+  setShotStatus(t('feedback.spotHint'));
 }
 
 export function setShotStatus(text: string, bad = false): void {
@@ -337,11 +340,11 @@ export async function startShot(): Promise<void> {
     const raster = await grabScreen();
     fb.shotOpen = true;
     if (!raster) {
-      setShotStatus('截图失败：没有拿到画面。请用 Chrome/Edge 打开 HiCAD；在别的浏览器里会弹出「共享屏幕」的确认框，选当前标签页即可。', true);
+      setShotStatus(t('feedback.shotFailed'), true);
       return;
     }
     showCapture(raster);
-    setShotStatus('在图上点一下要说的位置，然后写一句话');
+    setShotStatus(t('feedback.spotHint'));
   } finally {
     fb.busy = false;
   }
@@ -379,9 +382,9 @@ export async function submit(): Promise<void> {
   const fb = useFeedbackStore();
   if (fb.busy || !fb.shot) return;
   const written = fb.spots.filter((s) => s.text.trim());
-  if (!written.length) { setShotStatus('请先在图上点一下，写一句话', true); return; }
+  if (!written.length) { setShotStatus(t('feedback.needSpot'), true); return; }
   fb.busy = true;
-  setShotStatus('正在提交…');
+  setShotStatus(t('feedback.submitting'));
   try {
     const capture: FbCapture = {
       id: fb.shot.id,
@@ -404,7 +407,7 @@ export async function submit(): Promise<void> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        title: [docName || '图纸问题反馈', page ? `第 ${page} 页` : ''].filter(Boolean).join(' · '),
+        title: [docName || t('feedback.titleFallback'), page ? t('feedback.page', { page }) : ''].filter(Boolean).join(' · '),
         doc: docName,
         url: location.href,
         screen,
@@ -415,14 +418,14 @@ export async function submit(): Promise<void> {
     const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` })) as { item?: { id: string }; error?: string };
     if (!res.ok || !body.item) throw new Error(body.error || `HTTP ${res.status}`);
     const id = body.item.id;
-    toast('反馈已提交，可在「截图反馈」里查看处理进度', 5000);
+    toast(t('feedback.submitted'), 5000);
     fb.shot = null;
     fb.spots = [];
     fb.shotOpen = false;
     await openList();
     await openDetail(id, true);
   } catch (err) {
-    setShotStatus(`提交失败：${err instanceof Error ? err.message : String(err)}`, true);
+    setShotStatus(t('feedback.submitFailed', { message: err instanceof Error ? err.message : String(err) }), true);
   } finally {
     fb.busy = false;
   }
@@ -459,7 +462,7 @@ export function feedbackProbeApi(): FeedbackProbe | null {
       fb.listOpen = false;
       fb.shotOpen = true;
       showCapture(raster);
-      setShotStatus('在图上点一下要说的位置，然后写一句话');
+      setShotStatus(t('feedback.spotHint'));
       return { width: raster.width, height: raster.height, dpr: fb.shot?.dpr ?? 1 };
     },
     place: (x: number, y: number) => { placeSpot(x, y); },
@@ -475,7 +478,7 @@ export function feedbackProbeApi(): FeedbackProbe | null {
       const s = fb.spots[i];
       if (!s) return false;
       fb.pendingArrowFor = i;
-      setShotStatus('再点一下图上要指的位置（红箭头从这里指过去）');
+      setShotStatus(t('feedback.arrowHint'));
       return true;
     },
     submit: async () => { await submit(); },

@@ -6,7 +6,10 @@ import { ref } from 'vue';
 import { useDocStore } from '../stores/doc';
 import { useUiStore } from '../stores/ui';
 import { filterPageRows } from './page-filter';
+import { i18n } from '../i18n';
 import type { PageRow } from '../stores/types';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 export { filterPageRows };
 
@@ -16,7 +19,7 @@ export function currentPageRows(): PageRow[] {
   const doc = useDocStore();
   if (ui.docViewOpen) {
     if (ui.docViewKind !== 'pdf' || doc.docPageCount < 1) return [];
-    return Array.from({ length: doc.docPageCount }, (_, i) => ({ index: i, name: `第 ${i + 1} 页` }));
+    return Array.from({ length: doc.docPageCount }, (_, i) => ({ index: i, name: t('feedback.page', { page: i + 1 }) }));
   }
   const rows = doc.pages;
   if (rows.length < 2) return [];

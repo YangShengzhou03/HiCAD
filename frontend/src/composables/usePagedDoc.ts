@@ -13,9 +13,12 @@ import { engine } from './instance';
 import { useDocStore } from '../stores/doc';
 import { useUiStore } from '../stores/ui';
 import { toast } from './useToast';
+import { i18n } from '../i18n';
 import { clearMeasureAll } from './useMeasure';
 import { close3dIfOpen } from './use3d';
 import { closeDocView } from './useDocView';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 export interface PageData { name: string; entities: Entity[] }
 interface PagedSource {
@@ -34,19 +37,19 @@ export function pagedTotal(): number {
 
 /** 图页行的发布值（图页面板的数据源）。 */
 export function pageRows(): Array<{ index: number; name: string }> {
-  return pages.map((p, i) => ({ index: i, name: p.name || `图页 ${i + 1}` }));
+  return pages.map((p, i) => ({ index: i, name: p.name || t('pager.sheet', { index: i + 1 }) }));
 }
 
 /** 把文档的发布值写进 store（loadEmbedData / showPage / 图层变化后调用）。 */
 export function publishDocState(): void {
   const doc = useDocStore();
   const d = engine.doc;
-  doc.docName = d.name || getOpenedName() || '未命名';
+  doc.docName = d.name || getOpenedName() || t('doc.untitled');
   doc.dirty = d.dirty;
   doc.entityCount = d.entities.length;
   doc.layers = d.layers.map((l) => ({ name: l.name, color: l.color, visible: l.visible !== false, count: d.layerCount(l.name) }));
   doc.currentLayer = d.currentLayer;
-  doc.pages = pages.map((p, i) => ({ index: i, name: p.name || `图页 ${i + 1}` }));
+  doc.pages = pages.map((p, i) => ({ index: i, name: p.name || t('pager.sheet', { index: i + 1 }) }));
   doc.pageIndex = engine.pageIndex;
   doc.pagedTotal = pagedTotal();
   useUiStore().empty = !d.entities.length && !getOpenedName();
@@ -217,9 +220,9 @@ export async function prefetchPages(total: number): Promise<void> {
 export function loadPages(meta: DocMetaPayload, name: string, pageArr: Entity[][], token?: string): void {
   beginPagedDoc(meta, name, async (index) => {
     if (pageArr[index]) return pageArr[index];
-    if (!token) throw new Error('没有可用的图页数据');
+    if (!token) throw new Error(t('doc.noPageData'));
     const page = await fetchJson<{ entities: Entity[] }>(`/api/doc/page?t=${encodeURIComponent(token)}&i=${index}`);
-    if (!page || !Array.isArray(page.entities)) throw new Error('图页数据无效');
+    if (!page || !Array.isArray(page.entities)) throw new Error(t('doc.pageInvalid'));
     return page.entities as Entity[];
   });
 }

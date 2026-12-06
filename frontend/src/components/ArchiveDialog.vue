@@ -2,9 +2,11 @@
 /* 压缩包条目对话框：Element Plus 的 el-dialog + el-table。
  * 点一行解压并按扩展名打开；关闭对话框释放服务端会话。 */
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useUiStore } from '../stores/ui';
 import { openArchiveEntry, closeArchiveView } from '../composables/useFileOpen';
 
+const { t } = useI18n();
 const ui = useUiStore();
 
 const open = computed({
@@ -26,24 +28,24 @@ function onRow(row: { path: string }): void {
 <template>
   <el-dialog v-model="open" width="560px" append-to-body>
     <template #header>
-      <span class="arc-title">压缩包内容</span>
-      <span class="arc-count">{{ ui.archiveEntries.length }} 个条目</span>
+      <span class="arc-title">{{ t('arc.title') }}</span>
+      <span class="arc-count">{{ t('arc.entries', { count: ui.archiveEntries.length }) }}</span>
     </template>
 
     <el-table
       :data="ui.archiveEntries"
       height="360"
-      empty-text="压缩包为空"
+      :empty-text="t('arc.empty')"
       class="arc-table"
       @row-click="onRow"
     >
-      <el-table-column prop="path" label="条目" show-overflow-tooltip />
-      <el-table-column label="大小" width="110" align="right">
+      <el-table-column prop="path" :label="t('arc.colPath')" show-overflow-tooltip />
+      <el-table-column :label="t('arc.colSize')" width="110" align="right">
         <template #default="{ row }">{{ fmtSize(row.size) }}</template>
       </el-table-column>
     </el-table>
 
-    <p class="arc-foot">点一条解压并打开；DWG / DXF / PDF / 图片 / 文本可直接预览</p>
+    <p class="arc-foot">{{ t('arc.hint') }}</p>
   </el-dialog>
 </template>
 

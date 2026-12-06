@@ -11,6 +11,9 @@ import { useMeasureStore } from '../stores/measure';
 import { useToolStore } from '../stores/tool';
 import { clearHint, requestDraw, setHint, setTool } from './useTool';
 import { angleBetweenLines } from './measure-math';
+import { i18n } from '../i18n';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 export { angleBetweenLines };
 
@@ -73,14 +76,14 @@ function finishMeasureLength(p2: Pt): void {
   const p1 = engine.measurePoints[0];
   let angle = deg(Math.atan2(p2.y - p1.y, p2.x - p1.x));
   while (angle < 0) angle += 360;
-  pushMeasureMark({ kind: 'line', a: p1, b: p2, label: '长度 ' + fmt(dist(p1, p2)) });
+  pushMeasureMark({ kind: 'line', a: p1, b: p2, label: t('measure.lenMark', { value: fmt(dist(p1, p2)) }) });
   engine.measureInfo = {
-    title: '距离测量',
-    rows: [['距离', fmt(dist(p1, p2))], ['ΔX', fmt(p2.x - p1.x)], ['ΔY', fmt(p2.y - p1.y)], ['角度', fmt(angle) + '°']]
+    title: t('measure.distanceTitle'),
+    rows: [[t('measure.distance'), fmt(dist(p1, p2))], ['ΔX', fmt(p2.x - p1.x)], ['ΔY', fmt(p2.y - p1.y)], [t('measure.angle'), fmt(angle) + '°']]
   };
   engine.measurePoints = [];
   publishInfo();
-  setHint('测量完成 · 继续单击测量');
+  setHint(t('measure.doneHint'));
   requestDraw();
 }
 
@@ -95,7 +98,7 @@ export function measureClick(w: Pt): void {
       engine.measureHit = null;
       engine.measureInfo = null;
       publishInfo();
-      setHint('已选择第一点 · 请选择第二点');
+      setHint(t('measure.firstPointHint'));
       requestDraw();
       return;
     }
@@ -105,47 +108,47 @@ export function measureClick(w: Pt): void {
 
   if (mode === 'diameter') {
     const circle = pickCircleNear(w);
-    if (!circle) { setHint('请点击一个圆'); return; }
+    if (!circle) { setHint(t('measure.needCircleHint')); return; }
     engine.measureHit = circle.id;
     engine.measureInfo = measureEntity(circle);
     const mark = markForEntity(circle);
     if (mark) pushMeasureMark(mark);
     publishInfo();
-    setHint('已测直径 · 继续点击圆测量');
+    setHint(t('measure.diameterDoneHint'));
     requestDraw();
     return;
   }
 
   const line = pickLineNear(w);
-  if (!line) { setHint('请点击一条线'); return; }
+  if (!line) { setHint(t('measure.needLineHint')); return; }
   if (!engine.measureHit) {
     engine.measureHit = line.id;
     engine.measurePoints = [w];
     engine.measureInfo = null;
     publishInfo();
-    setHint('已选择第一条线 · 请选择第二条线');
+    setHint(t('measure.firstLineHint'));
     requestDraw();
     return;
   }
   const l1 = engine.doc.byId(engine.measureHit) as LineEntity | undefined;
-  if (!l1 || l1.type !== 'line' || l1.id === line.id) { setHint('请点击另一条线'); return; }
+  if (!l1 || l1.type !== 'line' || l1.id === line.id) { setHint(t('measure.needAnotherLineHint')); return; }
   const angle = angleBetweenLines(l1, line);
   const vtx = lineCross(l1, line) || engine.measurePoints[0] || w;
   const a = dist(vtx, l1.p1) > dist(vtx, l1.p2) ? l1.p1 : l1.p2;
   const b = dist(vtx, line.p1) > dist(vtx, line.p2) ? line.p1 : line.p2;
-  pushMeasureMark({ kind: 'angle', v: vtx, a, b, label: '角度 ' + fmt(angle) + '°' });
+  pushMeasureMark({ kind: 'angle', v: vtx, a, b, label: t('measure.angleMark', { value: fmt(angle) }) });
   engine.measureInfo = {
-    title: '角度测量',
+    title: t('measure.angleTitle'),
     rows: [
-      ['夹角', fmt(angle) + '°'],
-      ['线1', fmt(deg(Math.atan2(l1.p2.y - l1.p1.y, l1.p2.x - l1.p1.x))) + '°'],
-      ['线2', fmt(deg(Math.atan2(line.p2.y - line.p1.y, line.p2.x - line.p1.x))) + '°']
+      [t('measure.includedAngle'), fmt(angle) + '°'],
+      [t('measure.line1'), fmt(deg(Math.atan2(l1.p2.y - l1.p1.y, l1.p2.x - l1.p1.x))) + '°'],
+      [t('measure.line2'), fmt(deg(Math.atan2(line.p2.y - line.p1.y, line.p2.x - line.p1.x))) + '°']
     ]
   };
   engine.measureHit = null;
   engine.measurePoints = [];
   publishInfo();
-  setHint('已测角度 · 继续点击两条线测量');
+  setHint(t('measure.angleDoneHint'));
   requestDraw();
 }
 
@@ -159,7 +162,7 @@ export function setMeasureMode(mode: 'distance' | 'diameter' | 'angle'): void {
   engine.measureInfo = null;
   publishInfo();
   setTool('measure');
-  setHint(mode === 'distance' ? '点击两点测距 · 点击测量' : mode === 'diameter' ? '点击圆周测直径' : '点击两条线测夹角');
+  setHint(mode === 'distance' ? t('measure.startDistanceHint') : mode === 'diameter' ? t('measure.startDiameterHint') : t('measure.startAngleHint'));
 }
 
 /** 点击拾取（select 工具）：shift 加选/减选，空点清空选择。 */

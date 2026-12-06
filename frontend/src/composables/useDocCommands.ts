@@ -10,15 +10,18 @@ import { takeSourceBytes } from '../core/session';
 import { engine } from './instance';
 import { useUiStore } from '../stores/ui';
 import { toast } from './useToast';
+import { i18n } from '../i18n';
 import { publishDocState } from './usePagedDoc';
 import { useTabsStore, closeTab } from '../stores/tabs';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 /* ---------------- 保存 ---------------- */
 
 /** 屏上图纸存回 .hcad（引擎的 serialize → JSON 下载）。 */
 export function cmdSave(): void {
   const doc = engine.doc;
-  const name = (doc.name || '未命名').replace(/\.hcad$/i, '') + '.hcad';
+  const name = (doc.name || t('doc.untitled')).replace(/\.hcad$/i, '') + '.hcad';
   const data = JSON.stringify(doc.serialize(), null, 1);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
@@ -27,7 +30,7 @@ export function cmdSave(): void {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
   doc.dirty = false;
   publishDocState();
-  toast(`已保存 ${name}`);
+  toast(t('doc.saved', { name }));
 }
 
 /* ---------------- 导出 PNG ---------------- */
@@ -36,7 +39,7 @@ export function cmdSave(): void {
 export function cmdPng(): void {
   const doc = engine.doc;
   const es = doc.entities.filter((e) => doc.visible(e));
-  if (!es.length) { toast('图纸为空'); return; }
+  if (!es.length) { toast(t('doc.empty')); return; }
   const b = bboxOf(es);
   if (!b) return;
   const bw = Math.max(b.x2 - b.x1, 1e-6), bh = Math.max(b.y2 - b.y1, 1e-6);
@@ -76,7 +79,7 @@ export function cmdPng(): void {
     if (!blob) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = (doc.name || '未命名').replace(/\.hcad$/i, '') + '.png';
+    a.download = (doc.name || t('doc.untitled')).replace(/\.hcad$/i, '') + '.png';
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
   }, 'image/png');
@@ -87,18 +90,18 @@ export function cmdPng(): void {
 /** 源字节经宿主转回 PDF 再下载（cmdExportPdf 3711-3749）。字节数据来自会话缓存 ——
  *  导出的正是打开屏上的那份；不是从文件打开的图纸（嵌入数据/新建）没有字节可转。 */
 export async function cmdExportPdf(): Promise<void> {
-  const name = engine.doc.name || '图纸';
-  if (!engine.doc.entities.length) { toast('当前没有可导出的图纸内容', 3000); return; }
+  const name = engine.doc.name || t('doc.nameFallback');
+  if (!engine.doc.entities.length) { toast(t('doc.noExportContent'), 3000); return; }
   let file: File | null = null;
   try {
     const bytes = await takeSourceBytes();
     if (bytes) file = new File([bytes], name);
   } catch { /* 没有缓存字节：继续走下面已载入文档的判断 */ }
   if (!file) {
-    toast('这张图不是从文件打开的，暂时无法导出 PDF', 5000);
+    toast(t('doc.notFromFile'), 5000);
     return;
   }
-  const load = ElLoading.service({ lock: true, text: `正在导出 ${name} …` });
+  const load = ElLoading.service({ lock: true, text: t('doc.exporting', { name }) });
   try {
     const pdf = await api.convertPdf(await file.arrayBuffer(), name);
     const out = name.replace(/\.[^.]+$/, '') + '.pdf';
@@ -107,9 +110,9 @@ export async function cmdExportPdf(): Promise<void> {
     link.download = out;
     document.body.appendChild(link); link.click();
     setTimeout(() => { URL.revokeObjectURL(link.href); link.remove(); }, 400);
-    toast(`已导出 ${out}（${(pdf.size / 1024 / 1024).toFixed(2)} MB）`, 6000);
+    toast(t('doc.exported', { name: out, size: (pdf.size / 1024 / 1024).toFixed(2) }), 6000);
   } catch (err) {
-    toast(`导出失败：${err instanceof Error ? err.message : String(err)}`, 7000);
+    toast(t('doc.exportFailed', { message: err instanceof Error ? err.message : String(err) }), 7000);
   } finally {
     load.close();
   }
@@ -125,15 +128,15 @@ export async function closeTabConfirmed(id: string): Promise<void> {
   if (!target) return;
   if (tabs.activeId === id && engine.doc.dirty) {
     try {
-      await ElMessageBox.confirm(`「${target.title || engine.doc.name || '当前文档'}」有未保存的修改，关闭后丢失。`, '关闭文档', {
-        confirmButtonText: '关闭不保存',
-        cancelButtonText: '取消',
+      await ElMessageBox.confirm(t('doc.closeConfirmText', { name: target.title || engine.doc.name || t('doc.closeFallbackName') }), t('doc.closeConfirmTitle'), {
+        confirmButtonText: t('doc.closeConfirmOk'),
+        cancelButtonText: t('doc.closeCancel'),
         type: 'warning'
       });
     } catch { return; }
   }
   closeTab(id);
-  toast('已关闭当前文档', 3000);
+  toast(t('doc.closeToast'), 3000);
 }
 
 /** 关闭正在显示的东西：压缩包 → 3D → 文档覆盖层 → 图纸（cmdCloseCurrent 3695-3709）。
@@ -144,6 +147,6 @@ export async function cmdCloseCurrent(): Promise<void> {
   /* 屏上什么都没有：没有页签可关 */
   const active = tabs.active;
   const hasContent = !!active && (!!active.snapshot || !!ui.archiveId || ui.docViewOpen || ui.view3dOpen || engine.doc.entities.length);
-  if (!active || !hasContent) { toast('当前没有打开的图纸', 3000); return; }
+  if (!active || !hasContent) { toast(t('doc.noOpenDrawing'), 3000); return; }
   await closeTabConfirmed(active.id);
 }

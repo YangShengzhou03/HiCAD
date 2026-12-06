@@ -3,11 +3,14 @@
  * 每层一行：颜色块、名字、实体数、显隐眼睛。点行切换当前层（只读查看器里主要是
  * 视觉反馈），点眼睛翻转可见性 —— 墨色随图层可见性变化，基底要重画。 */
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { engine } from '../composables/instance';
 import { useDocStore } from '../stores/doc';
 import { useUiStore } from '../stores/ui';
 import { publishDocState } from '../composables/usePagedDoc';
 import { requestDraw } from '../composables/useTool';
+
+const { t } = useI18n();
 
 const doc = useDocStore();
 const ui = useUiStore();
@@ -39,8 +42,8 @@ function pickLayer(name: string): void {
 <template>
   <aside v-if="ui.layerPanelOpen" class="layer-panel">
     <div class="lp-head">
-      <span class="lp-title">图层</span>
-      <span class="lp-cur">当前：{{ doc.currentLayer }}</span>
+      <span class="lp-title">{{ t('layer.title') }}</span>
+      <span class="lp-cur">{{ t('layer.current', { name: doc.currentLayer }) }}</span>
     </div>
     <div class="lp-body">
       <div
@@ -56,12 +59,12 @@ function pickLayer(name: string): void {
         <span class="ct">{{ l.count }}</span>
         <el-switch
           :model-value="l.visible"
-          :title="l.visible ? '隐藏图层' : '显示图层'"
+          :title="l.visible ? t('layer.hide') : t('layer.show')"
           @click.stop
           @change="onVisibleChange(l.name, $event)"
         />
       </div>
-      <div v-if="!rows.length" class="lp-empty">没有图层</div>
+      <div v-if="!rows.length" class="lp-empty">{{ t('layer.empty') }}</div>
     </div>
   </aside>
 </template>

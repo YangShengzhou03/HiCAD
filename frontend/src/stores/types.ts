@@ -7,14 +7,14 @@ export type Theme = 'dark' | 'light';
 
 /** 工具浮层提示（app.ts TOOL_HINT 逐字）。 */
 export const TOOL_HINT: Record<ToolName, string> = {
-  select: '查看模式 · 滚轮缩放 · 中键平移 · 点击测量',
-  line: '指定第一点',
-  rect: '指定第一个角点',
-  circle: '指定圆心',
-  text: '指定文字位置',
-  move: '指定基点（需先选择对象）',
-  copy: '指定基点（需先选择对象）',
-  measure: '点击两点测距 · 点击圆测半径 · 点击闭合图形测面积'
+  select: 'tool.hintSelect',
+  line: 'tool.hintLine',
+  rect: 'tool.hintRect',
+  circle: 'tool.hintCircle',
+  text: 'tool.hintText',
+  move: 'tool.hintMove',
+  copy: 'tool.hintCopy',
+  measure: 'tool.hintMeasure'
 };
 
 /** 图层行的发布值（renderLayers 的数据面；count 是图层上的实体数）。 */

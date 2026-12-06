@@ -9,8 +9,11 @@ import { engine, urlParams } from './instance';
 import { useDocStore } from '../stores/doc';
 import { useFontStore } from '../stores/font';
 import { toast } from './useToast';
+import { i18n } from '../i18n';
 import { showPage } from './usePagedDoc';
 import { isKnownFontMode } from './font-mode';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 export { isKnownFontMode };
 
@@ -56,15 +59,15 @@ export async function applyFontChoice(value: string, label: string): Promise<voi
     if (name) localStorage.setItem(`hicad.fontMode.${name}`, value);
   } catch { /* ignore */ }
   if (!getLastDwg()) {
-    toast(`文字字体：${label || value}`, 3000);
+    toast(t('fonts.applied', { font: label || value }), 3000);
     return;
   }
   if (store.busy) return;
   store.busy = true;
-  toast(`正在转换 ${label || value}，请稍候…`, 4000);
+  toast(t('fonts.converting', { font: label || value }), 4000);
   try {
     await rerenderWithFontMode();
-    toast(`转换完成，已导出 ${label || value}`, 3000);
+    toast(t('fonts.converted', { font: label || value }), 3000);
   } catch (err) {
     toast(err instanceof Error ? err.message : String(err), 6000);
   } finally {

@@ -5,38 +5,38 @@
         <img :src="iconUrl" alt="HiCAD" class="about-logo" />
         <div>
           <h1>HiCAD</h1>
-          <p class="sub">本地图纸查看器 —— 不上传、不联网，图纸数据全程留在本机。</p>
+          <p class="sub">{{ t('about.tagline') }}</p>
         </div>
       </div>
 
       <el-card shadow="never">
-        <template #header>版本信息</template>
+        <template #header>{{ t('about.versionSection') }}</template>
         <el-descriptions :column="2" border>
-          <el-descriptions-item label="应用">{{ health?.app || 'HiCAD' }}</el-descriptions-item>
-          <el-descriptions-item label="版本">{{ health?.version || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="构建">{{ health?.build ? `#${health.build}` : '—' }}</el-descriptions-item>
-          <el-descriptions-item label="运行环境">{{ health?.node || '—' }}</el-descriptions-item>
+          <el-descriptions-item :label="t('about.app')">{{ health?.app || 'HiCAD' }}</el-descriptions-item>
+          <el-descriptions-item :label="t('about.version')">{{ health?.version || '—' }}</el-descriptions-item>
+          <el-descriptions-item :label="t('about.build')">{{ health?.build ? `#${health.build}` : '—' }}</el-descriptions-item>
+          <el-descriptions-item :label="t('about.runtime')">{{ health?.node || '—' }}</el-descriptions-item>
         </el-descriptions>
         <div class="about-actions">
-          <el-button :loading="healthBusy" @click="checkHealth">刷新版本信息</el-button>
-          <el-button tag="a" href="#/api" target="_blank">打开接口调试页</el-button>
+          <el-button :loading="healthBusy" @click="checkHealth">{{ t('about.refreshVersion') }}</el-button>
+          <el-button tag="a" href="#/api" target="_blank">{{ t('about.openApiPage') }}</el-button>
         </div>
       </el-card>
 
       <el-card shadow="never">
-        <template #header>支持的格式</template>
+        <template #header>{{ t('about.formatsSection') }}</template>
         <el-descriptions :column="1" border>
-          <el-descriptions-item label="图纸">DWG / DXF / PDF</el-descriptions-item>
+          <el-descriptions-item :label="t('about.labelDrawing')">DWG / DXF / PDF</el-descriptions-item>
           <el-descriptions-item label="EDA">OrCAD (DSN / DSA) · Gerber (ART / GBR / GER) · ODB++ (TGZ)</el-descriptions-item>
-          <el-descriptions-item label="文档">Word · Excel · PPT · CDR · 图片 (PNG / JPG / WEBP)</el-descriptions-item>
-          <el-descriptions-item label="压缩包">ZIP / RAR / 7Z（逐条目浏览打开）</el-descriptions-item>
+          <el-descriptions-item :label="t('about.labelDoc')">{{ t('about.docValue') }}</el-descriptions-item>
+          <el-descriptions-item :label="t('about.labelArchive')">{{ t('about.archiveValue') }}</el-descriptions-item>
         </el-descriptions>
         <el-alert class="about-note" type="info" :closable="false"
-          title="Creo 专有格式（DRW / PRT / ASM / PVS）需要 Creo 才能解析，可先导出 PDF 再打开。" />
+          :title="t('about.creoNote')" />
       </el-card>
 
       <el-card shadow="never">
-        <template #header>主要功能</template>
+        <template #header>{{ t('about.featuresSection') }}</template>
         <el-space wrap size="large">
           <el-tag v-for="f in features" :key="f" effect="plain">{{ f }}</el-tag>
         </el-space>
@@ -48,8 +48,11 @@
 <script setup lang="ts">
 /* 关于页（路由 /about）：独立于查看器的静态信息页，版本数据来自 /api/health。
  * 只用 Element Plus 内置组件与主题变量，明暗跟随 html.dark，不写自定义配色。 */
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { fetchJson } from '../api/client';
+
+const { t } = useI18n();
 
 interface HealthInfo { app?: string; version?: string; build?: number; node?: string }
 const health = ref<HealthInfo | null>(null);
@@ -62,18 +65,18 @@ async function checkHealth(): Promise<void> {
   try { health.value = await fetchJson<HealthInfo>('/api/health'); } finally { healthBusy.value = false; }
 }
 
-const features = [
-  '多格式解析 · 全矢量缩放',
-  '文字/尺寸查找（X/N 循环命中）',
-  '距离 / 直径 / 角度测量',
-  '图层面板与图页列表',
-  '3D 模型预览（STEP/IGES）',
-  '导出 PNG / PDF',
-  '多页签快照 · 最近打开',
-  '深浅主题 · 圆形揭示切换',
-  '拖放打开 · 文件关联双击直达',
-  'OrCAD 多页原理图后台预取'
-];
+const features = computed(() => [
+  t('about.featFormat'),
+  t('about.featFind'),
+  t('about.featMeasure'),
+  t('about.featPanels'),
+  t('about.feat3d'),
+  t('about.featExport'),
+  t('about.featTabs'),
+  t('about.featTheme'),
+  t('about.featDrop'),
+  t('about.featOrcad')
+]);
 
 onMounted(() => { void checkHealth(); });
 </script>

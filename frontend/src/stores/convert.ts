@@ -3,6 +3,9 @@
  * 目录句柄、IndexedDB 与 ZIP 打包留在 composables/useConvert.ts。 */
 
 import { defineStore } from 'pinia';
+import { i18n } from '../i18n';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 export interface ConvertFileRow { name: string; size: number }
 
@@ -15,7 +18,7 @@ export const useConvertStore = defineStore('convert', {
     /** 选中的输入文件（多选）。 */
     files: [] as ConvertFileRow[],
     /** 输出文件夹标签：'' = 未选择；'下载到本机' = 无文件夹能力时的展示。 */
-    outLabel: '未选择',
+    outLabel: t('conv.notSelected'),
     /** 记住的文件夹句柄可用（写盘），否则走下载/ZIP。 */
     outReady: false,
     /** 当前浏览器有没有「选择文件夹」能力（File System Access API）。 */
@@ -32,10 +35,10 @@ export const useConvertStore = defineStore('convert', {
   getters: {
     /** 文件标签（convert.ts updateFileLabel）：1 个显名字，多个显前两个。 */
     fileLabel(state): string {
-      if (!state.files.length) return '未选择';
+      if (!state.files.length) return t('conv.notSelected');
       if (state.files.length === 1) return state.files[0].name;
       const head = state.files.slice(0, 2).map((f) => f.name).join('、');
-      return `${state.files.length} 个文件：${head}${state.files.length > 2 ? ' …' : ''}`;
+      return t('conv.fileLabel', { count: state.files.length, head: `${head}${state.files.length > 2 ? ' …' : ''}` });
     },
     hasFailures(state): boolean { return state.failures.length > 0; }
   }

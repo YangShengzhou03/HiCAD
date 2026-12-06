@@ -7,6 +7,9 @@ import { TOOL_HINT } from '../stores/types';
 import type { ToolName } from '../stores/types';
 import { useToolStore } from '../stores/tool';
 import { useMeasureStore } from '../stores/measure';
+import { i18n } from '../i18n';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 /** 只在有话要说时存在的提示条（空闲时没有常驻的 chip）。 */
 export function setHint(text: string): void {
@@ -28,7 +31,7 @@ export function setTool(name: ToolName): void {
   engine.measureHit = null;
   engine.measureInfo = null;
   measure.info = null;
-  setHint(name === 'select' ? '' : (TOOL_HINT[name] || ''));
+  setHint(name === 'select' ? '' : t(TOOL_HINT[name] || ''));
   requestDraw();
 }
 

@@ -3,6 +3,9 @@
 
 import { bboxOf, deg, dist, entitySummary, fmt, rectNorm } from '@shared/core';
 import type { Entity, Pt } from '@shared/core';
+import { i18n } from '../i18n';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 export interface MeasureInfo { title: string; rows: [string, string][] }
 
@@ -32,58 +35,58 @@ export function measureEntity(e: Entity): MeasureInfo {
     const dx = e.p2.x - e.p1.x, dy = e.p2.y - e.p1.y;
     let angle = deg(Math.atan2(dy, dx));
     while (angle < 0) angle += 360;
-    return { title: '直线测量', rows: [['长度', fmt(dist(e.p1, e.p2))], ['ΔX', fmt(dx)], ['ΔY', fmt(dy)], ['角度', fmt(angle) + '°']] };
+    return { title: t('metrics.lineTitle'), rows: [[t('metrics.length'), fmt(dist(e.p1, e.p2))], ['ΔX', fmt(dx)], ['ΔY', fmt(dy)], [t('metrics.angle'), fmt(angle) + '°']] };
   }
   if (e.type === 'circle') {
     return {
-      title: '圆测量',
+      title: t('metrics.circleTitle'),
       rows: [
-        ['半径', fmt(e.r)],
-        ['直径', fmt(e.r * 2)],
-        ['周长', fmt(2 * Math.PI * e.r)],
-        ['面积', fmt(Math.PI * e.r * e.r)]
+        [t('metrics.radius'), fmt(e.r)],
+        [t('metrics.diameter'), fmt(e.r * 2)],
+        [t('metrics.perimeter'), fmt(2 * Math.PI * e.r)],
+        [t('metrics.area'), fmt(Math.PI * e.r * e.r)]
       ]
     };
   }
   if (e.type === 'rect') {
     const r = rectNorm(e);
     const w = r.x2 - r.x1, h = r.y2 - r.y1;
-    return { title: '矩形测量', rows: [['宽度', fmt(w)], ['高度', fmt(h)], ['周长', fmt(2 * (w + h))], ['面积', fmt(w * h)]] };
+    return { title: t('metrics.rectTitle'), rows: [[t('metrics.width'), fmt(w)], [t('metrics.height'), fmt(h)], [t('metrics.perimeter'), fmt(2 * (w + h))], [t('metrics.area'), fmt(w * h)]] };
   }
   if (e.type === 'polyline' && e.arc) {
     let sweep = e.arc.a2 - e.arc.a1;
     if (sweep < 0) sweep += Math.PI * 2;
-    return { title: '圆弧测量', rows: [['半径', fmt(e.arc.r)], ['直径', fmt(e.arc.r * 2)], ['弧长', fmt(e.arc.r * sweep)], ['圆心', `${fmt(e.arc.c.x)}, ${fmt(e.arc.c.y)}`]] };
+    return { title: t('metrics.arcTitle'), rows: [[t('metrics.radius'), fmt(e.arc.r)], [t('metrics.diameter'), fmt(e.arc.r * 2)], [t('metrics.arcLength'), fmt(e.arc.r * sweep)], [t('metrics.center'), `${fmt(e.arc.c.x)}, ${fmt(e.arc.c.y)}`]] };
   }
   if (e.type === 'polyline') {
     const m = polyMetrics(e.pts);
-    const rows: [string, string][] = [['顶点', String(e.pts.length)]];
+    const rows: [string, string][] = [[t('metrics.vertices'), String(e.pts.length)]];
     if (e.closed) {
-      rows.push(['周长', fmt(m.length + dist(e.pts[e.pts.length - 1], e.pts[0]))], ['面积', fmt(m.area)]);
+      rows.push([t('metrics.perimeter'), fmt(m.length + dist(e.pts[e.pts.length - 1], e.pts[0]))], [t('metrics.area'), fmt(m.area)]);
     } else {
-      rows.push(['长度', fmt(m.length)]);
+      rows.push([t('metrics.length'), fmt(m.length)]);
     }
-    return { title: e.closed ? '闭合多段线测量' : '多段线测量', rows };
+    return { title: e.closed ? t('metrics.closedPolylineTitle') : t('metrics.polylineTitle'), rows };
   }
   if (e.type === 'text') {
-    return { title: '文字测量', rows: [['文字', e.text], ['字高', fmt(e.h)]] };
+    return { title: t('metrics.textTitle'), rows: [[t('metrics.text'), e.text], [t('metrics.textHeight'), fmt(e.h)]] };
   }
-  return { title: '对象测量', rows: [['说明', entitySummary(e)]] };
+  return { title: t('metrics.objectTitle'), rows: [[t('metrics.description'), entitySummary(e)]] };
 }
 
 /** 为被测实体留在画布上的标记；实体没有尺寸时返回 null。 */
 export function markForEntity(e: Entity): MeasureMark | null {
-  if (e.type === 'line') return { kind: 'line', a: e.p1, b: e.p2, label: '测量长度 ' + fmt(dist(e.p1, e.p2)) };
-  if (e.type === 'circle') return { kind: 'circle', c: e.c, r: e.r, label: '直径 Ø' + fmt(e.r * 2) + '  R' + fmt(e.r) };
-  if (e.type === 'polyline' && e.arc) return { kind: 'arc', c: e.arc.c, r: e.arc.r, a1: e.arc.a1, a2: e.arc.a2, label: '半径 R' + fmt(e.arc.r) };
+  if (e.type === 'line') return { kind: 'line', a: e.p1, b: e.p2, label: t('metrics.measuredLength', { value: fmt(dist(e.p1, e.p2)) }) };
+  if (e.type === 'circle') return { kind: 'circle', c: e.c, r: e.r, label: t('metrics.diameterMark', { d: fmt(e.r * 2), r: fmt(e.r) }) };
+  if (e.type === 'polyline' && e.arc) return { kind: 'arc', c: e.arc.c, r: e.arc.r, a1: e.arc.a1, a2: e.arc.a2, label: t('metrics.radiusMark', { r: fmt(e.arc.r) }) };
   if (e.type === 'rect') {
     const r = rectNorm(e);
     const pts = [{ x: r.x1, y: r.y1 }, { x: r.x2, y: r.y1 }, { x: r.x2, y: r.y2 }, { x: r.x1, y: r.y2 }];
-    return { kind: 'area', pts, label: '面积 ' + fmt((r.x2 - r.x1) * (r.y2 - r.y1)) };
+    return { kind: 'area', pts, label: t('metrics.areaMark', { value: fmt((r.x2 - r.x1) * (r.y2 - r.y1)) }) };
   }
   if (e.type === 'polyline' && e.closed) {
     const m = polyMetrics(e.pts);
-    return { kind: 'area', pts: e.pts, label: '面积 ' + fmt(m.area) };
+    return { kind: 'area', pts: e.pts, label: t('metrics.areaMark', { value: fmt(m.area) }) };
   }
   return null;
 }

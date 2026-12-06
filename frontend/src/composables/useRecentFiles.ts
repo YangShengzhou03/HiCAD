@@ -4,6 +4,9 @@
 
 import { ref } from 'vue';
 import { toast } from './useToast';
+import { i18n } from '../i18n';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 const LIST_KEY = 'hicad.recent';
 const CACHE_NAME = 'hicad-recent';
@@ -63,10 +66,10 @@ export async function openRecent(entry: RecentEntry, load: (file: File) => Promi
   try {
     const cache = await caches.open(CACHE_NAME);
     const res = await cache.match(entry.key);
-    if (!res) throw new Error('缓存已失效');
+    if (!res) throw new Error(t('recent.cacheExpired'));
     const blob = await res.blob();
     await load(new File([blob], entry.name, { type: entry.type || blob.type }));
   } catch (err) {
-    toast(`无法重新打开「${entry.name}」：${err instanceof Error ? err.message : String(err)}`, 5000);
+    toast(t('recent.reopenFailed', { name: entry.name, reason: err instanceof Error ? err.message : String(err) }), 5000);
   }
 }

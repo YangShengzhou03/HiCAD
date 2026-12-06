@@ -2,15 +2,17 @@
 /* 测量结果框：Element Plus 的 el-card + el-descriptions。
  * 2D 显示标题 + 行；3D 面板开着时显示 3D 测量的那一行文字。 */
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useMeasureStore } from '../stores/measure';
 import { useUiStore } from '../stores/ui';
 
+const { t } = useI18n();
 const measure = useMeasureStore();
 const ui = useUiStore();
 
 const is3d = computed(() => ui.view3dOpen && !!measure.info3d);
 const visible = computed(() => is3d.value || !!measure.info);
-const title = computed(() => (is3d.value ? '3D 测量' : measure.info?.title || '测量'));
+const title = computed(() => (is3d.value ? t('measure.title3d') : measure.info?.title || t('measure.defaultTitle')));
 const rows = computed(() => (is3d.value ? [] : measure.info?.rows || []));
 </script>
 

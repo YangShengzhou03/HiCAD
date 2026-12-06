@@ -6,6 +6,9 @@ import { onBeforeUnmount, onMounted } from 'vue';
 import { useUiStore } from '../stores/ui';
 import { loadFile } from './useFileOpen';
 import { toast } from './useToast';
+import { i18n } from '../i18n';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 let dropDepth = 0;
 let dropHideTimer = 0;
@@ -48,10 +51,10 @@ export function bindDrop(): () => void {
     const files = Array.from(ev.dataTransfer.files || []);
     if (!files.length) {
       /* 文件夹、链接或选中的文本：说发生了什么，而不是装作无事 */
-      toast('没有可打开的文件：请拖入一个图纸文件（.dwg / .dxf / .pdf …）', 4000);
+      toast(t('drop.noFiles'), 4000);
       return;
     }
-    if (files.length > 1) toast(`已拖入 ${files.length} 个文件，先打开第一个`, 4000);
+    if (files.length > 1) toast(t('drop.multiFiles', { count: files.length }), 4000);
     void loadFile(files[0]);
   };
   window.addEventListener('dragenter', onDragEnter);

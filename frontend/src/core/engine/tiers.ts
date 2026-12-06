@@ -15,6 +15,9 @@ import type { SettleFrame } from './settle';
 import { drawMeasureGuide, drawMeasureLabel, drawMeasureMarker, drawOlePicture } from './overlay';
 import { getGlyphDebug, getTextDebug, getTextOutlineRuns } from './text';
 import type { ViewerEngine } from './engine';
+import { i18n } from '../../i18n';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 const REFINE_MS = 130;
 
@@ -148,7 +151,7 @@ export function drawMeasureOverlayOf(e: ViewerEngine, ctx: CanvasRenderingContex
   drawMeasureGuide(ctx, a, b);
   drawMeasureMarker(ctx, b);
   if (pts.length > 1) {
-    drawMeasureLabel(ctx, '长度 ' + fmt(dist(pts[0], pts[1])), (a.x + b.x) / 2, (a.y + b.y) / 2 - 6);
+    drawMeasureLabel(ctx, t('measure.lenMark', { value: fmt(dist(pts[0], pts[1])) }), (a.x + b.x) / 2, (a.y + b.y) / 2 - 6);
   }
 }
 

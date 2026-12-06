@@ -4,6 +4,9 @@
 
 import { defineStore } from 'pinia';
 import type { Pt } from '@shared/core';
+import { i18n } from '../i18n';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 /** 一张截图的像素（RGBA，与原始帧一致；feedback.ts 逐字）。 */
 export interface FbRaster { width: number; height: number; data: Uint8ClampedArray }
@@ -90,10 +93,10 @@ export const useFeedbackStore = defineStore('feedback', {
     /** 服务端状态 → 文案（未知状态原样显示）。 */
     statusLabel(state): (status: string) => string {
       const table = state.statusTexts || {};
-      return (status: string) => table[status] || STATUS_TEXT[status] || status;
+      return (status: string) => table[status] || (STATUS_TEXT[status] ? t(STATUS_TEXT[status]) : '') || status;
     }
   }
 });
 
 /* 与 feedback.ts 逐字一致的状态文案（服务端没有下发时的兜底）。 */
-const STATUS_TEXT: Record<string, string> = { submitted: '已提交', reviewing: '处理中', fixed: '已解决', rejected: '不处理' };
+const STATUS_TEXT: Record<string, string> = { submitted: 'feedback.statusSubmitted', reviewing: 'feedback.statusReviewing', fixed: 'feedback.statusFixed', rejected: 'feedback.statusRejected' };

@@ -33,4 +33,5 @@ const i18n = createI18n({
   messages: { 'zh-CN': zhCN, en }
 });
 
+export { i18n };
 export default i18n;

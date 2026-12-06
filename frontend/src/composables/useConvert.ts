@@ -8,6 +8,9 @@ import { nextTick } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { api } from '../api/client';
 import { useConvertStore } from '../stores/convert';
+import { i18n } from '../i18n';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 /** File System Access API 的目录句柄（权限查询/申请在 Chromium 上可用，其余浏览器没有）。 */
 export type DirHandle = FileSystemDirectoryHandle & {
@@ -108,9 +111,9 @@ const secureContext = (window as unknown as { isSecureContext?: boolean }).isSec
 export function folderNote(): string {
   if (canPickFolder) return '';
   const why = secureContext
-    ? '当前浏览器没有「选择文件夹」能力（Firefox / Safari 不支持），用 Chrome / Edge 打开本页即可恢复。'
-    : '当前是 HTTP 地址，浏览器不允许网页直接写本地文件夹。想要选文件夹：用 HTTPS 打开本页，或在 Chrome / Edge 的 chrome://flags/#unsafely-treat-insecure-origin-as-secure 里把本站加入白名单（企业可用策略 OverrideSecurityRestrictionsOnInsecureOrigin 统一下发）。';
-  return `支持多选；DWG / DXF / Office / CDR / PDF，输出为矢量 PDF。${why}否则转换结果会直接下载到本机，多个文件自动打包成一个 ZIP。`;
+    ? t('conv.noteNoApi')
+    : t('conv.noteHttp');
+  return t('conv.noteBase', { why });
 }
 
 /* ---------- 状态镜像 ---------- */
@@ -128,14 +131,14 @@ function fmt(ms: number): string {
 
 function updateOutLabel(needsPermission = false): void {
   const store = useConvertStore();
-  if (!canPickFolder) { store.outLabel = '下载到本机'; store.outReady = false; return; }
+  if (!canPickFolder) { store.outLabel = t('conv.outDownload'); store.outReady = false; return; }
   if (!dir) {
     const last = lastDirName();
-    store.outLabel = last ? `${last}（需重新选择）` : '未选择';
+    store.outLabel = last ? t('conv.outNeedRepick', { name: last }) : t('conv.notSelected');
     store.outReady = false;
     return;
   }
-  store.outLabel = `${dir.name}${needsPermission ? '（需重新授权）' : ''}`;
+  store.outLabel = needsPermission ? t('conv.outNeedAuth', { name: dir.name }) : dir.name;
   store.outReady = true;
 }
 
@@ -197,7 +200,7 @@ export async function pickOutputFolder(): Promise<void> {
     updateOutLabel();
   } catch (err) {
     const e = err as { name?: string; message?: string };
-    if (e && e.name !== 'AbortError') void ElMessageBox.alert(`选择输出文件夹失败：${e.message || e}`, '转换');
+    if (e && e.name !== 'AbortError') void ElMessageBox.alert(t('conv.pickOutFailed', { message: e.message || e }), t('conv.title'));
   }
 }
 
@@ -311,8 +314,8 @@ export async function startConvert(): Promise<void> {
   const store = useConvertStore();
   if (store.busy) return;
   const names = store.files.map((f) => f.name);
-  if (!names.length) { void ElMessageBox.alert('请先选择输入文件', '转换'); return; }
-  if (canPickFolder && !dir) { void ElMessageBox.alert('请先选择输出文件夹', '转换'); return; }
+  if (!names.length) { void ElMessageBox.alert(t('conv.needInput'), t('conv.title')); return; }
+  if (canPickFolder && !dir) { void ElMessageBox.alert(t('conv.needOutput'), t('conv.title')); return; }
 
   /* 这次点击是用户手势，允许我们重新授予记忆文件夹的权限 */
   if (canPickFolder && dir) {
@@ -322,12 +325,12 @@ export async function startConvert(): Promise<void> {
       if (state !== 'granted') {
         const asked = await dir.requestPermission?.({ mode: 'readwrite' });
         if (asked !== 'granted') {
-          void ElMessageBox.alert('未获得该文件夹的写入权限，请重新选择输出文件夹。', '转换');
+          void ElMessageBox.alert(t('conv.permissionDenied'), t('conv.title'));
           return;
         }
       }
     } catch (err) {
-      void ElMessageBox.alert(`访问输出文件夹失败（${(err as Error)?.message ?? err}），请重新选择。`, '转换');
+      void ElMessageBox.alert(t('conv.accessOutFailed', { message: (err as Error)?.message ?? err }), t('conv.title'));
       return;
     }
   }
@@ -349,7 +352,7 @@ export async function startConvert(): Promise<void> {
   for (let i = 0; i < names.length; i++) {
     const f = store.files[i];
     done++;
-    store.progressText = `${done}/${names.length}：${f.name}`;
+    store.progressText = t('conv.progressRow', { done, total: names.length, name: f.name });
     store.progressPct = Math.round((done / names.length) * 100);
     const outName = outNameFor(f.name);
     try {
@@ -375,7 +378,7 @@ export async function startConvert(): Promise<void> {
         await new Promise((r) => setTimeout(r, 400));
       }
     } catch (err) {
-      failures.push(`${f.name}：${err instanceof Error ? err.message : String(err)}`);
+      failures.push(t('conv.failureRow', { name: f.name, message: err instanceof Error ? err.message : String(err) }));
     }
   }
 
@@ -383,8 +386,8 @@ export async function startConvert(): Promise<void> {
   let zipped = 0;
   if (bundled.length) {
     try {
-      const base = (names[0] || '图纸').replace(/\.[^.]+$/, '');
-      downloadBlob(zipBlob(bundled), `${base}等${bundled.length}个-PDF.zip`);
+      const base = (names[0] || t('doc.nameFallback')).replace(/\.[^.]+$/, '');
+      downloadBlob(zipBlob(bundled), t('conv.zipName', { base, count: bundled.length }));
       zipped = bundled.length;
       await new Promise((r) => setTimeout(r, 400));
     } catch {
@@ -403,22 +406,23 @@ export async function startConvert(): Promise<void> {
 
   const ok = names.length - failures.length;
   if (failures.length) {
-    store.progressText = `转换完成：成功 ${ok} 个，失败 ${failures.length} 个`;
+    const summary = t('conv.doneFailed', { ok, fail: failures.length });
+    store.progressText = summary;
     void ElMessageBox.alert(
-      `转换完成：成功 ${ok} 个，失败 ${failures.length} 个\n\n` + failures.slice(0, 8).join('\n')
-      + (failures.length > 8 ? `\n… 另有 ${failures.length - 8} 个` : ''),
-      '转换'
+      `${summary}\n\n` + failures.slice(0, 8).join('\n')
+      + (failures.length > 8 ? t('conv.moreFailures', { count: failures.length - 8 }) : ''),
+      t('conv.title')
     );
   } else if (zipped) {
-    store.progressText = `完成：${ok} 个 PDF 已打包下载（${zipped} 个）`;
+    store.progressText = t('conv.doneZipped', { ok, zipped });
   } else if (downloaded) {
     if (canPickFolder) {
-      void ElMessageBox.alert(`转换完成：${ok} 个。其中 ${downloaded} 个无法写入所选文件夹，已改为下载。`, '转换');
+      void ElMessageBox.alert(t('conv.donePartial', { ok, downloaded }), t('conv.title'));
     } else {
-      store.progressText = `完成：${ok} 个 PDF 已下载到本机`;
+      store.progressText = t('conv.doneDownloaded', { ok });
     }
   } else {
-    store.progressText = `完成：${ok} 个 PDF 已写入所选文件夹`;
+    store.progressText = t('conv.doneWritten', { ok });
   }
 }
 
@@ -433,6 +437,6 @@ export function keepConvertFiles(files: File[]): void {
 
 function fileBlob(row: { name: string }): Promise<ArrayBuffer> {
   const f = fileBuckets.find((x) => x.name === row.name) || null;
-  if (!f) return Promise.reject(new Error('文件已被移除，请重新选择'));
+  if (!f) return Promise.reject(new Error(t('conv.fileRemoved')));
   return f.arrayBuffer();
 }

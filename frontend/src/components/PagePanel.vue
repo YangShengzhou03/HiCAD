@@ -3,6 +3,7 @@
  * 图纸集按图页名导航；过滤框（序号或名字）、↑↓ 走行、回车打开；钉住状态是习惯，
  * 存 localStorage（usePagePanel）。未钉住时是指针离开即收起的飞出层。 */
 import { computed, nextTick, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { Close, Search, Star, StarFilled } from '@element-plus/icons-vue';
 import { useDocStore } from '../stores/doc';
 import { useUiStore } from '../stores/ui';
@@ -12,6 +13,8 @@ import {
 } from '../composables/usePagePanel';
 import { goDocPage } from '../composables/useDocView';
 import { showPage } from '../composables/usePagedDoc';
+
+const { t } = useI18n();
 
 const ui = useUiStore();
 const doc = useDocStore();
@@ -94,18 +97,18 @@ async function awaitScroll(at: number): Promise<void> {
       <el-input
         v-model="filter"
         class="pp-filter"
-        placeholder="按序号或名称筛选图页"
+        :placeholder="t('page.filter')"
         :prefix-icon="Search"
         @keydown="onFilterKey"
       />
       <el-button
         link
-        :title="ui.pagePanelPinned ? '已钉住，点击取消' : '钉住面板，鼠标移出时不收起'"
+        :title="ui.pagePanelPinned ? t('page.pinOn') : t('page.pinOff')"
         @click="setPagePanelPinned(!ui.pagePanelPinned)"
       >
         <el-icon><StarFilled v-if="ui.pagePanelPinned" /><Star v-else /></el-icon>
       </el-button>
-      <el-button link title="关闭列表" @click="setPagePanel(false)">
+      <el-button link :title="t('page.close')" @click="setPagePanel(false)">
         <el-icon><Close /></el-icon>
       </el-button>
     </div>
@@ -126,9 +129,9 @@ async function awaitScroll(at: number): Promise<void> {
             <span v-if="rowLabel(r)" class="page-no">{{ rowLabel(r) }}</span>
             <span class="page-name">{{ r.name }}</span>
           </div>
-          <div v-if="!shown.length" class="page-row empty-row">没有匹配的图页</div>
+          <div v-if="!shown.length" class="page-row empty-row">{{ t('page.noMatch') }}</div>
         </template>
-        <div v-else class="page-row empty-row">当前文件只有一个图页</div>
+        <div v-else class="page-row empty-row">{{ t('page.single') }}</div>
       </div>
     </div>
   </div>

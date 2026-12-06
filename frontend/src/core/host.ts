@@ -2,6 +2,9 @@
  * 自 app.ts 494-582 段移植；行为逐字保留（间隔、端点、消息形状）。 */
 
 import { api } from '../api/client';
+import { i18n } from '../i18n';
+
+const t = (key: string, params?: Record<string, unknown>): string => i18n.global.t(key, params ?? {});
 
 /** 每窗口一个 id，跨重载保持（sessionStorage）。只有没有窗口再 ping 时宿主才停，所以
  * 关掉两个 HiCAD 窗口之一不再杀掉另一个窗口还在用的服务器。 */
@@ -50,11 +53,11 @@ export function startHost(opts: HostOptions): HostBridge {
     if (build <= pageLoadedAt + 1500) return;
     /* 重载会丢掉编辑过的图纸：问一次，然后交给用户。 */
     if (opts.isDirty()) {
-      if (!buildNoticeShown) { buildNoticeShown = true; opts.toast('程序已更新，保存后按 F5 刷新', 8000); }
+      if (!buildNoticeShown) { buildNoticeShown = true; opts.toast(t('host.updatedDirty'), 8000); }
       return;
     }
     buildReloading = true;
-    opts.toast('程序已更新，正在刷新…', 4000);
+    opts.toast(t('host.updatedReloading'), 4000);
     window.setTimeout(() => location.reload(), 500);
   }
 
