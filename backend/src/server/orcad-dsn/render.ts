@@ -1,8 +1,5 @@
-/* OrCAD page records -> HiCAD drawing entities.
- *
- * The page stream gives the sheet frame, wires, net names, pin instances and the placed parts;
- * each part names a symbol that the design keeps in its own Cache/Library stream, so the same
- * file draws its components without any Cadence installation. */
+/* OrCAD page records -> HiCAD drawing entities. Component symbols come from the design's own
+ * Cache/Library stream, so no Cadence install is needed. */
 
 import type { ConvertedDoc, ConvertStats, ConvertedEntity } from '../dwg.js';
 import { readWire } from './wire.js';
@@ -15,26 +12,18 @@ import { shxTextStrokes } from '../fonts.js';
 import type { SymbolDef } from './symbol.js';
 import type { Shape } from './primitive.js';
 
-/** OrCAD's own face is a Roman (serif) engineering font. Times set in CJK glyphs and in the
- *  Latin names/values, with the engineering big font supplying the Chinese; the single-stroke
- *  CAD faces (simplex/gbenor) draw a sans copy that differs from what Capture prints.
- *  Overridable with HICAD_ORCAD_FONT / HICAD_ORCAD_BIGFONT for comparison runs. */
+/* Capture prints in a serif engineering face; the CJK big font covers Chinese. */
 const STROKE_FONT = process.env.HICAD_ORCAD_FONT || 'times.shx';
 const STROKE_BIG = process.env.HICAD_ORCAD_BIGFONT || 'gbcbig.shx';
-/** The face the Cadence print sets its title block in: a serif face (the company line and the
- * labels show clear serifs at 3x, and the values are the same face in a heavier weight). */
 const PAGE_FONT = '"Times New Roman",serif';
-/** The big page titles (the CJK corner brackets around "BLOCK DIAGRAM") are set in a bold sans
- * face, not the serif one. */
+/* Page titles use a bold sans face. */
 const PAGE_TITLE_FONT = '"Arial",sans-serif';
-/** Cadence keeps the wide advance of the CJK brackets on the printed title; the browser
- * fallback face draws them narrower, so every bracket is padded to the same pitch. */
+/* Pad CJK brackets so the browser fallback face keeps Cadence's printed advance. */
 function padCjkBrackets(text: string): string {
   return text.replace(/ /g, '  ').replace(/\u3010/g, '\u3010  ').replace(/\u3011/g, '  \u3011');
 }
 function strokesFor(text: string, h: number): { fontFile?: string; strokes?: { x: number; y: number }[][] } {
-  /* A run made only of blank pieces carries no ink: its "strokes" would be an empty list and
-   * the boxes around it would then decide the sheet size (a blank line in the sheet table). */
+  /* Blank runs carry no ink; an empty stroke list would let their boxes decide the sheet size. */
   if (!text.trim()) return {};
   try {
     const strokes = shxTextStrokes(text, h, STROKE_FONT, STROKE_BIG, 1);
@@ -44,14 +33,8 @@ function strokesFor(text: string, h: number): { fontFile?: string; strokes?: { x
   }
 }
 
-/** Lay a boxed run out on a fixed pitch - one cell of `boxW / length` per character - drawing
- * each glyph on its own. That is how Capture sets the annotation texts whose record carries a
- * box: the section headers of the power-sequence sheet read "S e n s o r" and the Chinese
- * caption under them with a visible gap between the cells. Stretching the run as a whole to
- * the box makes the letters far too fat even when the run's total width is right, and giving
- * the Han glyphs a square cell - the shape Capture's own Song face has - measured worse
- * against the reference than the engineering font's natural widths do, so the glyphs keep
- * the face's natural width. */
+/** Lay a boxed run on a fixed pitch, one cell per character. Capture sets annotation texts this
+ * way; stretching the whole run to the box makes the letters too fat. */
 function layoutOnPitch(
   text: string, h: number, boxW: number
 ): { x: number; y: number }[][] | undefined {
@@ -70,17 +53,13 @@ function layoutOnPitch(
   return out.length ? out : undefined;
 }
 
-/** Runs whose records place them on the same line but whose stored boxes reach into each other:
- *  on sheet 7 the sentence "4G浜у搧闈濸oE锛氶粯璁や笂浠禖P6鈥? and the two EMC notes are separate records
- *  whose x ranges all start at the same place, so they print on top of each other. Capture lays
- *  them out as separate paragraphs; the drawing model has no paragraph boxes, so a group of runs
- *  that all overlap is stacked downwards by its own line height - the position it would have had
- *  on text lines - and kept clear of other text already placed. */
+/** Runs that share a line but whose stored boxes overlap (Capture lays them out as separate
+ * paragraphs). The model has no paragraph box, so overlapping runs are stacked down by line
+ * height and kept clear of text already placed. */
 export interface PlacedRun { x0: number; x1: number; baseline: number; h: number }
 export function separateOverlaps(placed: PlacedRun[]): void {
-  /* same line: the baselines are closer than a third of a line. The horizontal test is strict on
-   * purpose - two runs that merely stand side by side (a net name and its neighbour's value) are
-   * laid out correctly and must not be moved; only one that starts inside the other's span does. */
+  /* Same line: baselines closer than a third of a line. The horizontal test is strict on
+   * purpose - runs standing side by side are laid out correctly and must not move. */
   const overlaps = (a: PlacedRun, b: PlacedRun): boolean => {
     const band = Math.min(a.h, b.h) * 0.33;
     if (Math.abs(a.baseline - b.baseline) >= band) return false;
@@ -90,8 +69,7 @@ export function separateOverlaps(placed: PlacedRun[]): void {
   for (let i = 0; i < placed.length; i++) {
     for (let j = i + 1; j < placed.length; j++) {
       if (!overlaps(placed[i], placed[j])) continue;
-      /* which one is out of its place: the one whose left edge is further left holds the
-       * original anchor, the other is the run that shares its box - move that one down */
+      /* Whichever starts further left holds the anchor; move the other down. */
       const [keep, mover] = placed[i].x0 <= placed[j].x0 ? [placed[i], placed[j]] : [placed[j], placed[i]];
       let attempts = 0;
       while (placed.some((other) => other !== mover && overlaps(mover, other)) && attempts < 12) {
@@ -118,17 +96,13 @@ function colorOf(code: number): string {
   return COLORS[code] ?? COLORS[48];
 }
 
-/* Wire and net-name coordinates are stored in 1/100 inch while the page settings use 1/1000
- * inch, so everything drawn from a wire record is scaled by 10. Without it a whole schematic
- * collapses into a corner of the sheet (measured on DS-2J0K4: 1/10 of the frame size). */
+/* Wire coordinates are in 1/100 inch, page settings in 1/1000, hence the x10 scale. */
 const WIRE_SCALE = 10;
 
-/* Net names on a schematic are small relative to the sheet; 100 page units is the height
- * Cadence prints for its default 0.05 inch text on the sheets used here. */
+/* Net names are small: 100 page units matches Cadence's default 0.05 inch text. */
 const LABEL_HEIGHT = 100;
 
-/* Pin names sit inside the body and numbers are printed rotated across the pin line; both are
- * about 0.1 inch high on the sheets used here (measured against OrCAD's own rendering). */
+/* Pin names inside the body, numbers across the pin line: both about 0.1 inch high. */
 const PIN_NAME_HEIGHT = 100;
 const PIN_NUMBER_HEIGHT = 80;
 
@@ -151,15 +125,13 @@ export interface RenderedOrcad {
   pictures?: Map<string, { data: Buffer; mime: string }>;
 }
 
-/** Place a symbol-space point for an instance. OrCAD mirrors and rotates a part around its
- * bounding-box centre (verified against the pin instances stored on the page: 200/245 rotated
- * and 82/96 mirrored parts match exactly), so the centre is subtracted before the transform and
- * added back afterwards. Rotation counts clockwise. */
+/** Place a symbol-space point for an instance. OrCAD mirrors/rotates around the bounding-box
+ * centre, so subtract it before the transform and add it back after. Rotation is clockwise. */
 export function placePoint(
   x: number, y: number, rotation: number, mirror: boolean,
   centre: { x: number; y: number }
 ): { x: number; y: number } {
-  /* mirror first: reflect through the vertical axis that passes the symbol centre */
+  /* Mirror through the vertical axis passing the symbol centre. */
   const mx = mirror ? 2 * centre.x - x : x;
   let dx = mx - centre.x;
   let dy = y - centre.y;
@@ -181,10 +153,8 @@ function pinFit(
 ): number {
   if (!symbol.pins.length || !pins.length) return 0;
   const used = new Set<number>();
-  /* A pin instance remembers its pin's number; when it agrees with the candidate symbol pin,
-   * that is the strongest evidence there is - two candidates can land on the same hot point
-   * while only one of them puts pin 21 where pin 21 of the symbol goes. The agreement is
-   * weighted so a numbered match always beats a bare geometric one. */
+  /* A pin instance remembers its pin's number. A numbered match beats a bare geometric one,
+   * since two candidates can land on the same hot point. */
   const NUMBERED = 2;
   let hit = 0;
   for (const pin of symbol.pins) {
@@ -226,17 +196,14 @@ export function resolveTransform(
   return { rotation: best.rotation, mirror: best.mirror };
 }
 
-/** Segment count for a curve of the given radius (in drawing units, 1/100 inch).
- * A fixed count makes big arcs look faceted and small ones needlessly heavy: scale it with the
- * circumference so the chord error stays constant, and keep it inside sane bounds. */
-/** `radius` is already in output units (1/1000 inch): the caller scales the shape first. */
+/** Segment count for a curve, scaled with the circumference so the chord error stays constant. */
+/** `radius` is already in output units (1/1000 inch); the caller scales the shape first. */
 function curveSteps(radius: number): number {
   const outputRadius = Math.abs(radius);
   return Math.min(128, Math.max(16, Math.ceil((Math.PI * 2 * outputRadius) / 24)));
 }
 
-/** Symbols store their geometry in the same 1/100 inch units as the page instances, while the
- * drawing model works in 1/1000 inch (see WIRE_SCALE); scale the local shape once, up front. */
+/** Symbols store geometry in 1/100 inch, the model works in 1/1000 (see WIRE_SCALE). */
 function scaleShape(shape: Shape, k: number): Shape {
   switch (shape.kind) {
     case 'line': return { kind: 'line', x1: shape.x1 * k, y1: shape.y1 * k, x2: shape.x2 * k, y2: shape.y2 * k };
@@ -258,8 +225,8 @@ function scaleShape(shape: Shape, k: number): Shape {
   }
 }
 
-/** Convert one symbol primitive to a drawing entity, transformed into the page position.
- * `oy` is the flipped sheet position of the instance, so the symbol's local y is subtracted. */
+/** Convert one symbol primitive into a page-positioned entity.
+ * `oy` is the flipped sheet position, so the symbol's local y is subtracted. */
 function shapeEntity(shapeIn: Shape, ox: number, oy: number, id: string, rotation = 0, mirror = false, centre = { x: 0, y: 0 }): ConvertedEntity | null {
   const shape = scaleShape(shapeIn, WIRE_SCALE);
   const p = (x: number, y: number): { x: number; y: number } => {
@@ -278,7 +245,7 @@ function shapeEntity(shapeIn: Shape, ox: number, oy: number, id: string, rotatio
       const cx = (shape.x1 + shape.x2) / 2, cy = (shape.y1 + shape.y2) / 2;
       const rx = Math.abs(shape.x2 - shape.x1) / 2, ry = Math.abs(shape.y2 - shape.y1) / 2;
       if (rx <= 0 && ry <= 0) return null;
-      /* a real circle stays a circle; an oval becomes a closed polyline so its size is right */
+      /* A circle stays a circle; an oval becomes a closed polyline. */
       if (Math.abs(rx - ry) < 0.5) return { id, layer: LAYER.part, color: null, type: 'circle', c: p(cx, cy), r: rx };
       const pts: { x: number; y: number }[] = [];
       const steps = curveSteps(Math.max(rx, ry));
@@ -320,13 +287,8 @@ function shapeEntity(shapeIn: Shape, ox: number, oy: number, id: string, rotatio
   }
 }
 
-/** Split a segment into dashes so a page frame that OrCAD draws with a dashed line style looks
- * dashed: the drawing model has no linetype field, so the pattern is baked into the geometry.
- * `phase` shifts the pattern along the segment (positive = the run starts that far into the
- * first dash), which is how the print's four edges can each begin at a different point. */
-/** Dash-dot pattern along a segment: dash units of ink, gap, one dot of ink, gap again.
- * Capture prints its annotation group boxes this way (page 7), and the drawing model only knows
- * solid polylines, so the pattern is baked into the geometry like dashedSegments() does. */
+/** Dash-dot along a segment: dash, gap, dot, gap. Capture uses it for annotation group boxes;
+ * the model has no linetype field, so the pattern is baked into the geometry. */
 function dashDot(
   a: { x: number; y: number }, b: { x: number; y: number },
   dash: number, gap: number, dot: number, gap2: number, phase = 0
@@ -365,13 +327,10 @@ function dashedSegments(
   return out;
 }
 
-/** Texts carried by a DrawnInstance (structure 12): the pin names of a part drawn inline.
- *
- * Layout verified on the page-8 chip (tools/drawn-enum.mjs plus a byte dump of three records):
- *   u16 len, name, NUL, u32 x, u32 y, u32 x2, u32 y2, u32 size, u32 flags, <property blocks>
- * The coordinates are the part's own space (the pins are absolute page units, the text cloud has the same
- * extents), so they are anchored to the part's pin instances: the difference of the two bounding boxes' minima
- * is the offset onto the sheet. */
+/** Texts carried by a DrawnInstance (structure 12), i.e. the pin names of a part drawn inline.
+ * Record: u16 len, name, NUL, u32 x, y, x2, y2, size, flags, <property blocks>.
+ * Coordinates are in the part's own space, so they are offset onto the sheet by the difference
+ * of the pin and text bounding-box minima. */
 function readDrawnInstanceTexts(
   buf: Buffer,
   start: number,
@@ -434,24 +393,9 @@ export function renderOrcadPages(pages: OrcadPage[], name: string, symbols?: Map
     { name: LAYER.title, color: '#c0c0c0', visible: true, locked: false },
     { name: LAYER.grid, color: '#d0d4da', visible: true, locked: false }
   ];
-  /* Capture's own object-class colours. The design stores no colour at all (every wire record
-   * carries 48 = "use the layer colour", neither the DSN streams nor the .opj carry a colour
-   * table, and no RGB triple sits inside any record), so what a sheet shows is the application
-   * palette. The values are Capture's [Default Colors] table from its own configuration
-   * (cdssetup/OrCAD_Capture/16.6.0/Capture.ini, tools/orcad-colors.py), not sampled from a
-   * screenshot:
-   *   Wire                  RGB(128,0,64)   maroon
-   *   Part Body / Rectangle RGB(0,0,255)    blue
-   *   Pin                   RGB(255,0,0)    red
-   *   Pin Name              RGB(0,64,128)   dark blue
-   *   Pin Number            RGB(0,0,0)      black
-   *   Part Reference/Value  RGB(0,0,128)    navy
-   *   Alias (net name)      RGB(255,0,0)    red
-   *   Off-Page Connector    RGB(255,0,0)    red
-   *   Hierarchical Port     RGB(255,0,0)    red (its text is black)
-   *   Comment Graphics/Text RGB(0,0,0)      black
-   *   Title Block/Title Text RGB(0,0,0)     black
-   *   Grid                  RGB(192,192,192) grey (screen furniture; never printed) */
+  /* Capture's object-class colours. The design stores no colour at all (wires carry 48 = "use
+   * the layer colour"; no colour table sits in the streams), so these come from Capture's own
+   * [Default Colors] config, not sampled from a screenshot. */
   const PAPER: Record<string, string> = {
     [LAYER.wire]: '#800040',
     [LAYER.part]: '#0000ff',
@@ -462,42 +406,26 @@ export function renderOrcadPages(pages: OrcadPage[], name: string, symbols?: Map
     [LAYER.title]: '#000000',
     [LAYER.grid]: '#c0c0c0'
   };
-  /* On a sheet the single 引脚 layer carries three classes with three different colours: the pin
-   * lines are red, the pin names dark blue and the pin numbers black. Those three are the only
-   * entities on the layer that are drawn with their paper colour fixed here. */
+  /* The one 引脚 layer carries three classes with three colours: pin lines red, names dark
+   * blue, numbers black. These three fix their paper colour here. */
   const PIN_NAME_INK = '#004080';
   const PIN_NUMBER_INK = '#000000';
-  /* The hierarchical block's port flags print green (measured off the page-8 print). */
-  /* A DrawnInstance's lettering: measured 3.6 pt on a 595 pt page that maps to 12000 sheet units, i.e.
-   * 72 units (tools/text-diff.py). It stays at the ordinary pin-name height (100) rather than the 335 an
-   * earlier reading suggested - that 16.6 pt run was several stacked lines merged into one rectangle by
-   * the text extractor, which is why it disagreed with the 3.6 pt run of the same kind of text. */
+  /* DrawnInstance lettering: 3.6 pt on a 595 pt page, i.e. 72 units. It stays at pin-name
+   * height; an earlier 335 reading came from several stacked lines merged by the extractor. */
   const DRAWN_TEXT_HEIGHT = PIN_NAME_HEIGHT;
-  /* Kept ON although it costs the metric, because the lettering is real content from the design that the print
-   * shows. Measured twice, on two independent baselines, both saying the same thing: page 8 is 0.25-0.27 MAE
-   * worse with the names than without (1:1 baseline: 16.22 without, 16.47 with, for +0.52 % ink against the
-   * print's 10.86 %). That gap is a placement problem, not a content one - the names are anchored to the pins'
-   * bounding box, and the print sets them further inside the block. Flip to false to prefer the metric over the
-   * content. */
+  /* Kept on: the lettering is real design content the print shows. It costs ~0.27 MAE because
+   * the names are anchored to the pins' bounding box and the print sets them further inside the
+   * block - a placement issue, not a content one. */
   const DRAW_DRAWN_TEXT = true;
-  /* The port flags stay off: measured on page 8, drawing them costs +1.55 MAE while adding 0.92 % ink,
-   * because their geometry does not yet line up with the print (shifting them 10 units along the edge changed
-   * nothing: 17.25 -> 17.27). The pin names alone cost +0.27 MAE for +0.48 % ink, which is why they stay. */
+  /* The port flags stay off: drawing them costs +1.55 MAE, their geometry does not line up yet. */
   const DRAW_PORT_FLAGS = false;
   /* The net lettering the print draws at its labels: black, about 100 units tall. */
   const NET_NAME_INK = '#000000';
   const NET_NAME_HEIGHT = 100;
-  /* BREAKTHROUGH kept, drawing disabled: a wire record\'s id field IS the net id (0x0113-tagged), so 274 of
-   * page 8\'s 363 wires resolve to a name in page.nets - the net-name half of item 1 is solved, from the wire
-   * rather than from the label. Placing the name at each net\'s leftmost free end put 67 names on the page, and
-   * every page with wires got slightly worse (8: 16.47 -> 16.66, 16: 13.80 -> 14.64, total ~+2.1), so the
-   * lettering is currently off: the content is right but the anchor is not where Capture puts a label.
-   * The attachment rule is NOT solved. "Dangling wire end" (degree 1, no pin within 10 units) was tried and
-   * matched the label count on page 8 (109 vs 106), but cropping the print at those ends shows 48 % of them are
-   * blank (60 samples: 29 blank; page 13: 7 of 8 blank) - so the count match was coincidence and which ends carry
-   * a label is decided by a field not yet found. Drawing there costs ~0.4 MAE (16.47 -> 16.87).
-   * Remaining for item 1: the label's own anchor field, and the pentagon flag outline (0 points on every copy of
-   * every label symbol). */
+  /* Off: a wire's id field is its net id (274/363 wires on page 8 resolve), but placing each
+   * name at the net's leftmost free end anchored them wrong on every page (~+2.1 MAE total).
+   * The attachment rule is unsolved - a degree-1 dangling-end guess matched the label count
+   * but 48% of those ends are blank on the print. */
   const DRAW_NET_NAMES = false;
   const PORT_INK = '#008000';
   const paperInk = (layer: string): string => PAPER[layer] ?? '#000000';
@@ -507,33 +435,21 @@ export function renderOrcadPages(pages: OrcadPage[], name: string, symbols?: Map
   let wires = 0;
   let labels = 0;
   let parts = 0;
-  /* what the page still cannot draw, so the stats say it instead of hiding it:
-   *  - global / off-page / hierarchical labels: the records carry the symbol name and the
-   *    placement (dbId, x, y, colour), but the label's own TEXT is not in this record: the
-   *    record ends in two 0x27 SymbolDisplayProp blocks (tools/orcad-label-text.mjs), and the
-   *    graphics come from the library symbol CAPSYM.OLB (VCC_BAR, GND, OFFPAGELEFT-L, PORTLEFT-R),
-   *    which the design's Cache does not carry (the Cache keeps only a reference row to it).
-   *    Drawing a guessed pentagon or a name in place of the net name would be a wrong sheet, so
-   *    the labels are counted and left out until the library can be resolved.
-   *  - titles: the title block texts are read, but the block's rules (row separators, the two
-   *    vertical dividers) are part of the title block symbol, whose stream is a library-style
-   *    container (symbols\TitleBlock0 in capsym.olb, starting with the 0x40 type) that the
-   *    reader does not decode yet; until then the block is drawn with the anchors the symbol
-   *    publishes but without those rules. */
+  /* What the page still cannot draw, counted instead of hidden:
+   * - global/off-page/hierarchical labels: the record names the symbol and its placement but
+   *   not the label text, and the graphics live in CAPSYM.OLB which the Cache does not carry;
+   * - title block rules: the block's dividers are part of the TitleBlock0 symbol, not decoded
+   *   yet, so only the anchors are drawn. */
   let unplacedLabels = 0;
   let titleBlockRulesMissing = 0;
 
   for (const page of pages) {
     const entities: ConvertedEntity[] = [];
     const { width, height } = page.settings;
-    /* The page streams store y top-down: the sheet origin is its top-left corner, while the
-     * drawing model's y axis points up. Wires, instances, pins and the graphic instances all use
-     * the same top-down system, so every y goes through this flip exactly once. */
+    /* Page streams store y top-down, the model's y points up: every y flips exactly once. */
     const flipY = (v: number): number => height - v * WIRE_SCALE;
-    /* The title block is resolved before anything is drawn: the dashed frame must end at it,
-     * the pasted pictures must not run into it, and the printed drawing frame ends at the
-     * block's outer corner (Cadence anchors the block to the bottom-right of the sheet frame,
-     * so the frame's right/bottom edges run through the block's right/bottom edges). */
+    /* Resolve the title block first: the dashed frame ends at it, pictures must not run into
+     * it, and the print anchors it to the sheet frame's bottom-right corner. */
     const tbDef = page.titleBlocks.length
       ? readTitleBlockBox(page.buffer, page.titleBlocks[0].start, { width, height })
       : null;
@@ -548,13 +464,9 @@ export function renderOrcadPages(pages: OrcadPage[], name: string, symbols?: Map
         };
         const bw = box.x2 - box.x1, bh = box.y2 - box.y1;
         if (box.x1 > width * 0.35 && box.y1 >= -40 && bw > 500 && bw < width * 0.6 && bh > 300 && bh < height * 0.4) {
-          /* the block is printed against the sheet's frame: keep it inside the paper even when the
-           * stored size overhangs by a hair (DESIGN.DSN: 590+390 reaches past the 970 unit edge) */
-          /* Cadence anchors the block's bottom edge ON the reference band's inner rule, not at the y the
-           * record stores: measured on the page-5 print, the block bottom rule and the band's inner rule are
-           * the same line, while our block sat 90 units above it (and so its top was 90 units too high, which
-           * the 1:1 comparison showed as a 24 px shift). The shift is applied to the whole block so its height
-           * - which already matches the print - is preserved. */
+          /* Keep the block inside the paper even when the stored size overhangs slightly.
+           * Cadence sets its bottom edge on the reference band's inner rule, which on the print
+           * is ~90 units lower than the stored y; shift the whole block to match. */
           const bandY = Math.max(40, Math.round(page.settings.verticalWidth || 100));
           const drop = box.y1 - bandY;
           const shift = drop > 0 && drop < 300 ? drop : 0;
@@ -566,59 +478,36 @@ export function renderOrcadPages(pages: OrcadPage[], name: string, symbols?: Map
       return b;
     })();
     if (page.settings.borderDisplayed && width > 0 && height > 0) {
-      /* the sheet itself: white paper on the light (print) background, black on the CAD screen.
-       * Without it the viewing canvas shows through and the page has no paper edges. */
+      /* The sheet itself: white paper on the light background, black on the CAD screen. */
       entities.push({
         id: `sheet${++id}`, layer: LAYER.frame, color: '#05070b', paperColor: '#ffffff',
         type: 'polyline', closed: true, filled: true,
         pts: [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: height }, { x: 0, y: height }]
       });
-      /* Printed drawing frame. It ends at the title block's outer corner: Cadence anchors the
-       * block to the border's bottom-right, so the frame's right/bottom edges are the block's
-       * right/bottom edges rather than the paper rectangle (measured on the Cadence print of
-       * DS-2J0K4 page 3 and identical on every 15200x9700 sheet of that design).
-       * The plot gives this frame a one-pixel pen: on the print every side is one solid pixel, and at
-       * the document's default pen the viewer draws it two pixels wide. "hair" is the viewer's
-       * thinnest pen (a third of the default) - measured on the print at 1:1, the border region's
-       * difference against it drops from 29.6 to 21.7 of 255 and the whole sheet from 6.50 to 6.29. */
-      /* The frame is the paper edge. The print draws the sheet border on the paper boundary - measured
- * x 0 and 15196, y 0 and 9693 on a 15200x9700 sheet - and the title block sits inside it. Tying
- * the frame to the block made every page ~1.5 % smaller than the print, and because the comparison
- * crops to the outermost rules that showed up as a scale error on all 18 pages. */
-const frameX2 = width;
+      /* The frame is the paper edge, not the title block's corner: tying it to the block made
+       * every page ~1.5 % smaller than the print. Hairline pen, as on the print. */
+      const frameX2 = width;
       const frameY2 = 0;
       entities.push({
         id: `b${++id}`, layer: LAYER.frame, color: '#7f8b9c', paperColor: '#000000',
         type: 'polyline', closed: true, w: 'hair',
         pts: [{ x: 0, y: frameY2 }, { x: frameX2, y: frameY2 }, { x: frameX2, y: height }, { x: 0, y: height }]
       });
-      /* The frame's reference band, drawn the way Capture prints it.
-       *
-       * Measured off the Capture print of page 5 (tools/frame-band.py): a band 100 units wide with a
-       * divider at every division, one character centred in each cell. The digits run 5..1 left to right
-       * along the bottom (so "1" is at the right edge) and the letters run D..A down the right side (so
-       * "A" is at the bottom); the digit ink is 101 units in a 110-unit band, i.e. it fills the band.
-       *
-       * The band's geometry comes from the page's own settings (horizontalCount x verticalCount divisions,
-       * horizontalWidth / verticalWidth penetration), which is 5 x 4 on every sheet of this design. */
+      /* Reference band: a divider per division, one digit (5..1, left to right) along the bottom
+       * and one letter (D..A, top to bottom) down the right. */
       if (page.settings.gridRefDisplayed) {
         const bandX = Math.max(40, Math.round(page.settings.horizontalWidth || 100));
         const bandY = Math.max(40, Math.round(page.settings.verticalWidth || 100));
         const cols = Math.max(1, page.settings.horizontalCount || 5);
         const rows = Math.max(1, page.settings.verticalCount || 4);
-        /* The drawing model's y axis grows upward, so the bottom band IS y 0..bandY and the right band is
-         * x width-bandX..width. (The first version of this rewrite kept a `height - ...` form and drew the
-         * references along the top edge, where the print has none.) */
-        const refH = Math.round(bandY * 0.92);          /* the print's digit fills its band */
-        /* The right band's letters are smaller than the bottom band's digits in the print: 46 units against
-         * 52 (measured from both text layers on page 5). */
+        /* y grows upward, so the bottom band is y 0..bandY and the right band x width-bandX..width. */
+        const refH = Math.round(bandY * 0.92);
         const bandLetterH = 82;
-        const digitBase = Math.round(bandY * 0.10);     /* p.y is a baseline; centre the ink in the band */
+        const digitBase = Math.round(bandY * 0.10);     /* p.y is a baseline, not the cell centre */
         const line = (x1: number, y1: number, x2: number, y2: number): void => {
           entities.push({ id: `gr${++id}`, layer: LAYER.frame, color: null, paperColor: '#000000', type: 'line', w: 'hair', p1: { x: x1, y: y1 }, p2: { x: x2, y: y2 } });
         };
-        /* bottom band: a divider at every division, one digit centred in each cell, numbered from the
-         * right edge (the print reads 5 4 3 2 1 left to right, so "1" is at width) */
+        /* Bottom band: a divider per division, one digit centred per cell, counted from the right. */
         for (let i = 0; i <= cols; i++) {
           const at = Math.round(width * i / cols);
           line(at, 0, at, bandY);
@@ -629,19 +518,15 @@ const frameX2 = width;
             align: { h: 1, v: 0 }
           });
         }
-        /* right band: a divider at every division, one letter centred in each cell. The y axis grows upward,
-         * so j = 0 is the BOTTOM cell - the letter has to grow with j ("A" at the bottom, "D" at the top). It
-         * was written the other way round first, which put "D" at the bottom; the 1:1 comparison against the
-         * print showed the letter there is "A". */
+        /* Right band: a divider per division, one letter per cell. j = 0 is the bottom cell, so
+         * the letter grows with j (A at the bottom, D at the top). */
         for (let j = 0; j <= rows; j++) {
           const y = Math.round(height * j / rows);
           line(width - bandX, y, width, y);
           if (j === rows) break;
           const letter = String.fromCharCode(65 + j);
-          /* Linear fit to the print's ladder (page 5, world units): A at 0.2257 H, D at 0.8805 H, i.e.
-           * y = H*(0.2257 + j*0.2183) for four rows. The letters do NOT sit at the cell centres - their pitch is
-           * 2117 units against a cell pitch of 2425 - which is why the cell-centre form printed them ~500 units
-           * off. x likewise sits 183 units inside the band's centre, and the glyph is 46 units tall, not 52. */
+          /* Letters do not sit at cell centres: fitted to the print's ladder, A at 0.2257 H and
+           * D at 0.8805 H. x also sits 183 units inside the band's centre. */
           const ladder = rows > 1 ? (0.8805 - 0.2257) / (rows - 1) : 0;
           const ly = height * (0.2257 + j * ladder);
           entities.push({
@@ -651,13 +536,11 @@ const frameX2 = width;
             align: { h: 1, v: 0 }
           });
         }
-        /* the band's inner rules: Capture separates the references from the drawing area */
+        /* Inner rules separating the references from the drawing area. */
         line(0, bandY, width - bandX, bandY);
         line(width - bandX, bandY, width - bandX, height);
       }
-      /* Capture draws the sheet on a dot grid (the 点阵格 of its white page). The drawing
-       * model has no pattern, so the dots are real tiny cross marks in the page's own units:
-       * the same two lines, one grid step apart at the sheet's 100-unit default. */
+      /* Dot grid: the model has no pattern, so the dots are tiny cross marks on a 100-unit step. */
       {
         const step = 100;
         const dot = 5;

@@ -55,10 +55,11 @@ export function applyUiThemeAnimated(theme: UiTheme): void {
   /* 深色=新视图从点放大铺满；浅色=旧视图缩回点里收走（此时必须把 old 提到顶层，
    * 否则它被上层不透明的 new 挡住，动画等于没跑）。 */
   const expanding = theme === 'dark';
-  if (!expanding) document.documentElement.classList.add('vt-shrink');
+  const root = document.documentElement;
+  if (!expanding) root.classList.add('vt-shrink');
   const vt = doc.startViewTransition(() => applyUiTheme(theme));
   void vt.ready.then(() => {
-    document.documentElement.animate(
+    const anim = root.animate(
       {
         clipPath: expanding
           ? [`circle(0px at ${x}px ${y}px)`, `circle(${maxR}px at ${x}px ${y}px)`]
@@ -70,6 +71,10 @@ export function applyUiThemeAnimated(theme: UiTheme): void {
         pseudoElement: expanding ? '::view-transition-new(root)' : '::view-transition-old(root)'
       }
     );
+    /* 收圈方向要把 `html.vt-shrink` 一直保留到动画真正结束：ready 只表示新快照已捕获、
+     * 动画刚起步（约 480ms），此时摘掉类，old 快照立刻掉回 new 下面，整屏会瞬间闪成
+     * 新主题（肉眼看到的就是"暗变亮没有动画"）。 */
+    return anim.finished.catch(() => { /* 动画被打断也走 finally 清理 */ });
   }).catch(() => { /* 过渡被打断（快速连点/切页）就算了，主题已经切好 */ })
-    .finally(() => { document.documentElement.classList.remove('vt-shrink'); });
+    .finally(() => { root.classList.remove('vt-shrink'); });
 }

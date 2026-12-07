@@ -5,7 +5,6 @@
 export default {
   menu: {
     file: '文件',
-    edit: '编辑',
     view: '视图',
     settings: '设置',
     open: '打开…',
@@ -17,8 +16,6 @@ export default {
     batchConvert: '批量转换为 PDF',
     closeCurrent: '关闭当前图纸',
     exitApp: '退出 HiCAD',
-    selectAll: '全选',
-    resetNudge: '复位文字偏移',
     fitWindow: '适合窗口',
     actualSize: '实际大小（100%）',
     rotateCcw: '逆时针旋转 90°',
@@ -108,7 +105,7 @@ export default {
     groupDoc: '文档：Word / Excel / PPT / CDR / 图片 (PNG / JPG / WEBP)',
     groupArchive: '压缩包：ZIP / RAR / 7Z',
     dropHint: '松开以打开图纸',
-    watermark: '仅供参考 · 请以正式发布文件为准'
+    watermark: '图纸显示内容仅供参考，请以专业图纸查看器为准'
   },
   api: {
     dwgFailed: 'DWG 转换失败',
@@ -391,7 +388,9 @@ export default {
     title: 'HiCAD 接口调试',
     sub: '本页在浏览器里直接调用 HiCAD 的 HTTP 接口，验证「输入 DWG → 输出 PDF」等能力。支持多选文件，按队列顺序逐个处理。',
     secHealth: '① 服务状态',
+    healthOk: '服务正常 · {ms} ms',
     healthFailed: 'health 请求失败',
+    fontsOk: '字体清单已加载（{count} 个）',
     fontsFailed: 'fonts 请求失败',
     secConvert: '② 文件队列 → PDF（核心接口）',
     convertNotePre: '接口：',
@@ -408,8 +407,10 @@ export default {
     colStatus: '状态',
     colResult: '结果',
     colDownload: '下载',
+    previewPdf: '预览 PDF',
     queueEmptyConvert: '队列里没有可转换的文件',
     queueEmptyParse: '队列里没有待解析的文件',
+    convertDone: '已转换 {done} 个，失败 {failed} 个',
     statusPending: '待处理',
     statusWorking: '转换中…',
     statusDone: '完成',

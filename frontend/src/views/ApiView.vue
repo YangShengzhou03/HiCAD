@@ -5,6 +5,7 @@
  * 调用的端点见 src/api/client.ts 与 server.ts 路由表。 */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ElNotification } from 'element-plus';
+import { View } from '@element-plus/icons-vue';
 import { useI18n } from 'vue-i18n';
 import { api, fetchJson } from '../api/client';
 import type { ConvertStats, FontChoice } from '../api/client';
@@ -27,6 +28,7 @@ async function checkHealth(): Promise<void> {
     health.value = await fetchJson<HealthInfo>('/api/health');
     healthMs.value = Math.round(performance.now() - t0);
     if (!health.value) ElNotification.error(t('apiDebug.healthFailed'));
+    else ElNotification.success({ message: t('apiDebug.healthOk', { ms: healthMs.value }), duration: 2000 });
   } finally {
     healthBusy.value = false;
   }
@@ -44,6 +46,7 @@ async function loadFonts(): Promise<void> {
     const data = await api.fonts();
     if (!data) { ElNotification.error(t('apiDebug.fontsFailed')); return; }
     fonts.value = [...(data.stroke ?? []), ...(data.outline ?? [])];
+    ElNotification.success({ message: t('apiDebug.fontsOk', { count: fonts.value.length }), duration: 2000 });
   } finally {
     fontsBusy.value = false;
   }
@@ -115,12 +118,25 @@ async function convertQueue(): Promise<void> {
   const pending = queue.value.filter((f) => f.status === 'pending' && kindOf(f.name));
   if (!pending.length) { ElNotification.warning(t('apiDebug.queueEmptyConvert')); return; }
   for (const f of pending) await convertOne(f);
+  const done = pending.filter((f) => f.status === 'done').length;
+  const failed = pending.length - done;
+  (failed ? ElNotification.warning : ElNotification.success)({
+    message: t('apiDebug.convertDone', { done, failed }), duration: 2500
+  });
 }
 
 const statusLabel = computed<Record<FileStatus, string>>(() => ({
   pending: t('apiDebug.statusPending'), working: t('apiDebug.statusWorking'), done: t('apiDebug.statusDone'),
   failed: t('apiDebug.statusFailed'), skipped: t('apiDebug.statusSkipped')
 }));
+
+/* 下载列的预览：blob URL 直接塞进 iframe 由浏览器内置 PDF 查看器渲染。 */
+const previewOpen = ref(false);
+const previewRow = ref<QueueFile | null>(null);
+function previewPdf(row: QueueFile): void {
+  previewRow.value = row;
+  previewOpen.value = true;
+}
 
 /* ---------------- ③ 解析为 JSON 模型（逐个追加摘要） ---------------- */
 
@@ -248,12 +264,22 @@ onBeforeUnmount(() => {
             </template>
           </el-table-column>
           <el-table-column prop="note" :label="t('apiDebug.colResult')" min-width="140" show-overflow-tooltip />
-          <el-table-column :label="t('apiDebug.colDownload')" width="120">
+          <el-table-column :label="t('apiDebug.colDownload')" min-width="200" width="300" show-overflow-tooltip>
             <template #default="{ row }">
-              <el-link v-if="row.pdfUrl" type="primary" :href="row.pdfUrl" :download="row.pdfName">{{ row.pdfName }}</el-link>
+              <span v-if="row.pdfUrl" class="dl-cell">
+                <el-link type="primary" :href="row.pdfUrl" :download="row.pdfName">{{ row.pdfName }}</el-link>
+                <el-tooltip :content="t('apiDebug.previewPdf')" placement="top">
+                  <el-button link class="dl-preview" @click="previewPdf(row)">
+                    <el-icon><View /></el-icon>
+                  </el-button>
+                </el-tooltip>
+              </span>
             </template>
           </el-table-column>
         </el-table>
+        <el-dialog v-model="previewOpen" :title="previewRow?.pdfName" width="80%" top="6vh" append-to-body destroy-on-close>
+          <iframe v-if="previewRow?.pdfUrl" :src="previewRow.pdfUrl" class="preview-frame" />
+        </el-dialog>
         <pre v-if="summaries.length" class="mono out">{{ summaries.map(s => `■ ${s.name}\n${s.text}`).join('\n\n') }}</pre>
       </el-card>
 
@@ -272,8 +298,7 @@ onBeforeUnmount(() => {
 /* 查看器把 body 设成 overflow:hidden（图纸画布要占满视口），
  * 本页需要滚动：自己成为滚动容器，不依赖 body。 */
 .api-scroll { height: 100%; overflow-y: auto; }
-.api-view { padding: 24px 32px 40px; }
-h1 { margin: 0 0 4px; font-size: 20px; font-weight: 600; color: var(--el-text-color-primary); }
+.api-view { padding: 24px 32px 40px; }h1 { margin: 0 0 4px; font-size: 20px; font-weight: 600; color: var(--el-text-color-primary); }
 .sub { margin: 0 0 20px; color: var(--el-text-color-secondary); font-size: 13px; }
 .el-card { margin-bottom: 16px; }
 .mono { font-family: Consolas, 'Courier New', monospace; font-size: 12.5px; }
@@ -283,6 +308,14 @@ h1 { margin: 0 0 4px; font-size: 20px; font-weight: 600; color: var(--el-text-co
 .font-select { width: 240px; }
 .health-desc { margin-top: 12px; }
 .queue-table { margin-top: 12px; }
+/* 表格单元格只显示一行，过长截断（配合各列的 show-overflow-tooltip 悬停看全名）。 */
+:deep(.el-table .cell) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:deep(.el-table .el-link) { display: inline-block; max-width: 100%; vertical-align: bottom; }
+:deep(.el-table .el-link__inner) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dl-cell .el-link { flex: 1; min-width: 0; }
+.dl-preview { flex: none; }
+.preview-frame { width: 100%; height: 76vh; border: 0; }
 .out {
   background: var(--el-fill-color-light); border: 1px solid var(--el-border-color-light);
   border-radius: 6px; padding: 12px; overflow: auto; max-height: 320px; margin: 0 0 6px;

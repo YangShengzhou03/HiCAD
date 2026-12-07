@@ -1,6 +1,7 @@
 <script setup lang="ts">
-/* 顶部菜单栏（Photoshop 式单行）：品牌 + 文件 / 编辑 / 视图 / 设置 下拉菜单，
- * 测量工具直接做成菜单栏按钮；右侧是居中的查找框、主题开关与窗口按钮。 */
+/* 顶部菜单栏（Photoshop 式单行）：品牌 + 文件 / 视图 / 设置 下拉菜单，
+ * 测量工具直接做成菜单栏按钮；右侧是居中的查找框、主题开关与窗口按钮。
+ * 全选（Ctrl+A）与复位文字偏移（Alt+0）只保留快捷键，见 useKeyboard。 */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Check, Close, Minus, Moon, Sunny, ArrowRight } from '@element-plus/icons-vue';
 import { api } from '../api/client';
@@ -18,14 +19,12 @@ import { loadFile, registerFilePicker, triggerFilePicker } from '../composables/
 import { cmdSave, cmdPng, cmdExportPdf, cmdCloseCurrent } from '../composables/useDocCommands';
 import { fitViewAndDraw, viewAt100, rotateCurrent, toggleGrid, toggleSnap } from '../composables/useViewCommands';
 import { setMeasureMode, clearMeasureMarks } from '../composables/useMeasure';
-import { setTextNudge } from '../composables/useTextNudge';
 import { is3dOpen, arm3dMeasure, set3dMeasure, reset3dView } from '../composables/use3d';
 import { applyUiThemeAnimated } from '../composables/useUiTheme';
 import { applyFontChoice, loadFontChoices } from '../composables/useFonts';
 import { openConvertDialog } from '../composables/useConvert';
 import { openList } from '../composables/useFeedback';
 import { togglePagePanel } from '../composables/usePagePanel';
-import { selectAll } from '../composables/useKeyboard';
 import { wheelZoomDir, setWheelZoomDir } from '../composables/usePointerTools';
 import { recents, openRecent } from '../composables/useRecentFiles';
 import { showPage } from '../composables/usePagedDoc';
@@ -77,13 +76,6 @@ function onPickerChange(e: Event): void {
   const f = input.files?.[0];
   input.value = '';
   if (f) void loadFile(f);
-}
-
-/* ---------------- 编辑 ---------------- */
-
-function onResetNudge(): void {
-  setTextNudge({ x: 0, y: 0 });
-  toast(t('toast.nudgeReset'), 2000);
 }
 
 /* ---------------- 测量 ---------------- */
@@ -222,20 +214,6 @@ const FIXED_OPS = computed(() => [
           <el-dropdown-item @click="openConvertDialog()">{{ t('menu.batchConvert') }}</el-dropdown-item>
           <el-dropdown-item divided @click="cmdCloseCurrent()" :disabled="!hasDoc">{{ t('menu.closeCurrent') }}</el-dropdown-item>
           <el-dropdown-item v-if="host.standalone && host.hasTitlebar" @click="onExit()">{{ t('menu.exitApp') }}</el-dropdown-item>
-        </el-dropdown-menu>
-      </template>
-    </el-dropdown>
-
-    <el-dropdown trigger="click" :hide-on-click="true" popper-class="hicad-menu-pop" placement="bottom-start">
-      <el-button text class="mb-menu">{{ t('menu.edit') }}</el-button>
-      <template #dropdown>
-        <el-dropdown-menu>
-          <el-dropdown-item @click="selectAll()" :disabled="!hasCad">
-            <span class="mi-label">{{ t('menu.selectAll') }}</span><span class="mi-key">Ctrl+A</span>
-          </el-dropdown-item>
-          <el-dropdown-item divided @click="onResetNudge()" :disabled="!hasCad">
-            <span class="mi-label">{{ t('menu.resetNudge') }}</span><span class="mi-key">Alt+0</span>
-          </el-dropdown-item>
         </el-dropdown-menu>
       </template>
     </el-dropdown>

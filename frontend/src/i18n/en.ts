@@ -3,7 +3,6 @@
 export default {
   menu: {
     file: 'File',
-    edit: 'Edit',
     view: 'View',
     settings: 'Settings',
     open: 'Open…',
@@ -15,8 +14,6 @@ export default {
     batchConvert: 'Batch Convert to PDF',
     closeCurrent: 'Close Current Drawing',
     exitApp: 'Exit HiCAD',
-    selectAll: 'Select All',
-    resetNudge: 'Reset Text Offset',
     fitWindow: 'Fit to Window',
     actualSize: 'Actual Size (100%)',
     rotateCcw: 'Rotate 90° Counter-clockwise',
@@ -106,7 +103,7 @@ export default {
     groupDoc: 'Documents: Word / Excel / PPT / CDR / Images (PNG / JPG / WEBP)',
     groupArchive: 'Archives: ZIP / RAR / 7Z',
     dropHint: 'Drop to open the drawing',
-    watermark: 'For reference only · See the officially released file'
+    watermark: 'For reference only · Verify with a professional viewer'
   },
   api: {
     dwgFailed: 'DWG conversion failed',
@@ -389,7 +386,9 @@ export default {
     title: 'HiCAD API Debugging',
     sub: 'This page calls the HiCAD HTTP API directly in the browser to verify capabilities such as "DWG in → PDF out". Multi-select is supported; files are processed one by one in queue order.',
     secHealth: '① Service Status',
+    healthOk: 'Service healthy · {ms} ms',
     healthFailed: 'health request failed',
+    fontsOk: 'Fonts loaded ({count})',
     fontsFailed: 'fonts request failed',
     secConvert: '② File Queue → PDF (core API)',
     convertNotePre: 'API: ',
@@ -406,8 +405,10 @@ export default {
     colStatus: 'Status',
     colResult: 'Result',
     colDownload: 'Download',
+    previewPdf: 'Preview PDF',
     queueEmptyConvert: 'No convertible files in the queue',
     queueEmptyParse: 'No files to parse in the queue',
+    convertDone: 'Converted {done}, failed {failed}',
     statusPending: 'Pending',
     statusWorking: 'Converting…',
     statusDone: 'Done',

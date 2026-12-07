@@ -1,12 +1,14 @@
-# Docker 构建上下文是仓库根目录（见 frontend/Dockerfile）
+# Docker 构建上下文是仓库根目录（见根目录 Dockerfile）
 **/node_modules
 **/dist
-.github
 .git
+.github
 .trae
 .screenshots
 logs
-backend/fonts
+feedback
+# 测试图纸体积大且不属于源码；需要预置图纸时用 -v 挂卷到 /app/public/files
 backend/public/files
+# Windows 版便携 Inkscape（约 600 MB），Linux 镜像用不到
 backend/tools/inkscape-portable
 *.log

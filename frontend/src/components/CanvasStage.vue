@@ -25,7 +25,7 @@ const showWatermark = computed(() => !ui.empty || ui.docViewOpen);
 /* 水印文字走 i18n：SVG data-URI 按当前语言即时生成（语言切换会重算）。 */
 const watermarkStyle = computed(() => {
   const text = encodeURIComponent(t('stage.watermark'));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="220"><text x="170" y="110" font-size="16" font-family="%27Segoe UI%27,%27Microsoft YaHei%27,sans-serif" fill="%23808080" fill-opacity="0.20" text-anchor="middle" dominant-baseline="middle" transform="rotate(-24 170 110)">${text}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="170"><text x="180" y="85" font-size="17" font-family="%27Segoe UI%27,%27Microsoft YaHei%27,sans-serif" fill="%23808080" fill-opacity="0.20" text-anchor="middle" dominant-baseline="middle" transform="rotate(-24 180 85)">${text}</text></svg>`;
   return { backgroundImage: `url('data:image/svg+xml;utf8,${svg}')` };
 });
 </script>

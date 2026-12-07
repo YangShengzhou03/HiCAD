@@ -84,13 +84,11 @@ onMounted(() => { void checkHealth(); });
 <style scoped>
 /* 只做排版（间距/宽度），颜色一律交给 Element Plus 主题变量。 */
 .about-scroll {
-  min-height: 100vh;
+  height: 100%;
   overflow-y: auto;
 }
 .about-view {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 40px 24px 48px;
+  padding: 40px 32px 48px;
   display: flex;
   flex-direction: column;
   gap: 16px;
